@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Staff Login — Harborview Hotel &amp; Suites</title>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="resources/styles/styles.css">
+</head>
+<body>
+    <!--
+        Staff login placeholder. Once the .NET backend exists, this form
+        should POST to an authentication endpoint (e.g. /api/auth/login)
+        and redirect to the dashboard section below on success instead of
+        toggling it client-side.
+    -->
+    <div class="login-shell" id="login-view">
+        <div class="login-card">
+            <a href="Index.html" class="logo">Harborview <span>Hotel &amp; Suites</span></a>
+            <h1>Staff Sign In</h1>
+            <p>Access pricing, bookings, and payment settings.</p>
+
+            <form id="login-form">
+                <p class="login-error" id="login-error" role="alert"></p>
+                <div class="login-field">
+                    <label for="staff-username">Username</label>
+                    <input type="text" id="staff-username" name="username" autocomplete="username" required>
+                </div>
+                <div class="login-field">
+                    <label for="staff-password">Password</label>
+                    <input type="password" id="staff-password" name="password" autocomplete="current-password" required>
+                </div>
+                <button type="submit" class="btn btn-primary btn-block">Sign In</button>
+            </form>
+
+            <a href="Index.html" class="login-back">&larr; Back to site</a>
+        </div>
+    </div>
+
+    <!-- Dashboard, hidden until sign-in succeeds (placeholder auth only) -->
+    <div class="admin-shell" id="dashboard-view" hidden>
+        <aside class="admin-sidebar">
+            <a href="Index.html" class="logo">Harborview <span>Hotel &amp; Suites</span></a>
+            <nav class="admin-nav" aria-label="Staff dashboard">
+                <ul>
+                    <li><a href="#" class="active">Dashboard</a></li>
+                    <li><a href="#">Bookings</a></li>
+                    <li><a href="#">Room Pricing</a></li>
+                    <li><a href="#">Payment Settings</a></li>
+                    <li><a href="#">Staff Accounts</a></li>
+                </ul>
+            </nav>
+        </aside>
+
+        <main class="admin-main">
+            <div class="admin-topbar">
+                <h1>Dashboard</h1>
+                <button class="btn btn-outline btn-small" id="logout-btn" type="button">Log Out</button>
+            </div>
+
+            <div class="admin-card-grid">
+                <div class="admin-stat-card">
+                    <h3>Today's Bookings</h3>
+                    <div class="stat-value">--</div>
+                </div>
+                <div class="admin-stat-card">
+                    <h3>Occupancy Rate</h3>
+                    <div class="stat-value">--</div>
+                </div>
+                <div class="admin-stat-card">
+                    <h3>Revenue (MTD)</h3>
+                    <div class="stat-value">--</div>
+                </div>
+                <div class="admin-stat-card">
+                    <h3>Open Issues</h3>
+                    <div class="stat-value">--</div>
+                </div>
+            </div>
+
+            <section class="admin-panel">
+                <h2>Room Pricing</h2>
+                <p>Adjust nightly rates per room type. Wire this form to the pricing API once it's available.</p>
+                <div class="admin-form-row">
+                    <div>
+                        <label for="price-standard">Standard Room ($/night)</label>
+                        <input type="number" id="price-standard" min="0" step="1" value="129">
+                    </div>
+                    <div>
+                        <label for="price-deluxe">Deluxe Room ($/night)</label>
+                        <input type="number" id="price-deluxe" min="0" step="1" value="179">
+                    </div>
+                    <div>
+                        <label for="price-suite">Executive Suite ($/night)</label>
+                        <input type="number" id="price-suite" min="0" step="1" value="249">
+                    </div>
+                    <div>
+                        <label for="price-penthouse">Penthouse ($/night)</label>
+                        <input type="number" id="price-penthouse" min="0" step="1" value="399">
+                    </div>
+                </div>
+                <button class="btn btn-primary btn-small" type="button">Save Pricing</button>
+            </section>
+
+            <section class="admin-panel">
+                <h2>Recent Bookings</h2>
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th>Guest</th>
+                            <th>Room</th>
+                            <th>Check-in</th>
+                            <th>Check-out</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td colspan="5">No bookings loaded yet — connect this table to the bookings API.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </section>
+        </main>
+    </div>
+
+    <script src="resources/scripts/admin.js"></script>
+</body>
+</html>

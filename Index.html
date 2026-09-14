@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Harborview Hotel &amp; Suites</title>
+    <meta name="description" content="Book your stay at Harborview Hotel & Suites — comfortable rooms, modern amenities, and easy online booking.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="resources/styles/styles.css">
+</head>
+<body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
+
+    <!-- ===== Header / Nav ===== -->
+    <header class="site-header" id="site-header">
+        <div class="container header-inner">
+            <a href="#" class="logo">Harborview <span>Hotel &amp; Suites</span></a>
+
+            <nav class="main-nav" id="main-nav" aria-label="Primary">
+                <ul>
+                    <li><a href="#home">Home</a></li>
+                    <li><a href="#rooms">Rooms &amp; Suites</a></li>
+                    <li><a href="#amenities">Amenities</a></li>
+                    <li><a href="#about">About</a></li>
+                    <li><a href="#contact">Contact</a></li>
+                </ul>
+            </nav>
+
+            <div class="header-actions">
+                <a href="admin.html" class="staff-link">Staff Login</a>
+                <a href="#booking" class="btn btn-primary btn-small">Book Now</a>
+                <button class="nav-toggle" id="nav-toggle" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="main-nav">
+                    <span></span><span></span><span></span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main id="main-content">
+        <!-- ===== Hero ===== -->
+        <section class="hero" id="home">
+            <div class="hero-overlay"></div>
+            <div class="container hero-inner">
+                <h1>A Stay to Remember, Right on the Harbor</h1>
+                <p>Comfortable rooms, attentive service, and easy online booking — plan your next visit with Harborview Hotel &amp; Suites.</p>
+            </div>
+
+            <!-- Booking widget -->
+            <form class="booking-widget" id="booking" novalidate>
+                <div class="field">
+                    <label for="check-in">Check-in</label>
+                    <input type="date" id="check-in" name="check-in" required>
+                </div>
+                <div class="field">
+                    <label for="check-out">Check-out</label>
+                    <input type="date" id="check-out" name="check-out" required>
+                </div>
+                <div class="field">
+                    <label for="guests">Guests</label>
+                    <select id="guests" name="guests">
+                        <option value="1">1 Guest</option>
+                        <option value="2" selected>2 Guests</option>
+                        <option value="3">3 Guests</option>
+                        <option value="4">4 Guests</option>
+                        <option value="5+">5+ Guests</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="room-type">Room Type</label>
+                    <select id="room-type" name="room-type">
+                        <option value="any">Any</option>
+                        <option value="standard">Standard Room</option>
+                        <option value="deluxe">Deluxe Room</option>
+                        <option value="suite">Executive Suite</option>
+                        <option value="penthouse">Penthouse</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-primary booking-submit">Check Availability</button>
+                <p class="form-message" id="booking-message" role="status" aria-live="polite"></p>
+            </form>
+        </section>
+
+        <!-- ===== Rooms & Suites ===== -->
+        <section class="section" id="rooms">
+            <div class="container">
+                <div class="section-heading">
+                    <h2>Rooms &amp; Suites</h2>
+                    <p>Choose the room that fits your trip, from cozy standard rooms to full penthouse suites.</p>
+                </div>
+
+                <div class="card-grid" id="room-list">
+                    <article class="card room-card">
+                        <div class="card-media" aria-hidden="true">Photo</div>
+                        <div class="card-body">
+                            <h3>Standard Room</h3>
+                            <p>A comfortable queen room with city views, ideal for solo travelers or couples.</p>
+                            <div class="card-footer">
+                                <span class="price">$129<small>/night</small></span>
+                                <a href="#booking" class="btn btn-outline btn-small">Select</a>
+                            </div>
+                        </div>
+                    </article>
+
+                    <article class="card room-card">
+                        <div class="card-media" aria-hidden="true">Photo</div>
+                        <div class="card-body">
+                            <h3>Deluxe Room</h3>
+                            <p>Extra space, a king bed, and a private balcony overlooking the harbor.</p>
+                            <div class="card-footer">
+                                <span class="price">$179<small>/night</small></span>
+                                <a href="#booking" class="btn btn-outline btn-small">Select</a>
+                            </div>
+                        </div>
+                    </article>
+
+                    <article class="card room-card">
+                        <div class="card-media" aria-hidden="true">Photo</div>
+                        <div class="card-body">
+                            <h3>Executive Suite</h3>
+                            <p>Separate living area, premium amenities, and priority checkout.</p>
+                            <div class="card-footer">
+                                <span class="price">$249<small>/night</small></span>
+                                <a href="#booking" class="btn btn-outline btn-small">Select</a>
+                            </div>
+                        </div>
+                    </article>
+
+                    <article class="card room-card">
+                        <div class="card-media" aria-hidden="true">Photo</div>
+                        <div class="card-body">
+                            <h3>Penthouse</h3>
+                            <p>Top-floor luxury with panoramic views and a dedicated concierge.</p>
+                            <div class="card-footer">
+                                <span class="price">$399<small>/night</small></span>
+                                <a href="#booking" class="btn btn-outline btn-small">Select</a>
+                            </div>
+                        </div>
+                    </article>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===== Amenities ===== -->
+        <section class="section section-alt" id="amenities">
+            <div class="container">
+                <div class="section-heading">
+                    <h2>Hotel Amenities</h2>
+                    <p>Everything you need for a relaxing, well-connected stay.</p>
+                </div>
+
+                <div class="amenity-grid">
+                    <div class="amenity">
+                        <div class="amenity-icon" aria-hidden="true">🏊</div>
+                        <h3>Rooftop Pool</h3>
+                        <p>Open year-round with harbor views.</p>
+                    </div>
+                    <div class="amenity">
+                        <div class="amenity-icon" aria-hidden="true">📶</div>
+                        <h3>Free Wi-Fi</h3>
+                        <p>High-speed internet throughout the property.</p>
+                    </div>
+                    <div class="amenity">
+                        <div class="amenity-icon" aria-hidden="true">🍽️</div>
+                        <h3>On-site Dining</h3>
+                        <p>Breakfast, dinner, and room service daily.</p>
+                    </div>
+                    <div class="amenity">
+                        <div class="amenity-icon" aria-hidden="true">💆</div>
+                        <h3>Spa &amp; Wellness</h3>
+                        <p>Massages, sauna, and guided fitness classes.</p>
+                    </div>
+                    <div class="amenity">
+                        <div class="amenity-icon" aria-hidden="true">🚗</div>
+                        <h3>Free Parking</h3>
+                        <p>Secure on-site parking for all guests.</p>
+                    </div>
+                    <div class="amenity">
+                        <div class="amenity-icon" aria-hidden="true">🐾</div>
+                        <h3>Pet Friendly</h3>
+                        <p>Select rooms welcome your furry companions.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===== About ===== -->
+        <section class="section" id="about">
+            <div class="container about-grid">
+                <div class="about-media" aria-hidden="true">Photo</div>
+                <div class="about-content">
+                    <h2>About Harborview Hotel &amp; Suites</h2>
+                    <p>For over 20 years, Harborview has welcomed travelers with warm hospitality and a prime waterfront location. Whether you're here for business or leisure, our team is dedicated to making your stay effortless.</p>
+                    <ul class="stat-list">
+                        <li><strong>20+</strong><span>Years in business</span></li>
+                        <li><strong>150</strong><span>Rooms &amp; suites</span></li>
+                        <li><strong>4.8/5</strong><span>Average guest rating</span></li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===== CTA Banner ===== -->
+        <section class="cta-banner">
+            <div class="container cta-inner">
+                <h2>Ready to plan your stay?</h2>
+                <a href="#booking" class="btn btn-primary">Book Your Room</a>
+            </div>
+        </section>
+    </main>
+
+    <!-- ===== Footer ===== -->
+    <footer class="site-footer" id="contact">
+        <div class="container footer-grid">
+            <div class="footer-col">
+                <a href="#" class="logo logo-footer">Harborview <span>Hotel &amp; Suites</span></a>
+                <p>123 Harbor Way<br>Mobile, AL 36602</p>
+                <p><a href="tel:+12515550123">(251) 555-0123</a></p>
+                <p><a href="mailto:info@harborviewhotel.example">info@harborviewhotel.example</a></p>
+            </div>
+
+            <div class="footer-col">
+                <h3>Quick Links</h3>
+                <ul>
+                    <li><a href="#rooms">Rooms &amp; Suites</a></li>
+                    <li><a href="#amenities">Amenities</a></li>
+                    <li><a href="#about">About</a></li>
+                    <li><a href="admin.html">Staff Login</a></li>
+                </ul>
+            </div>
+
+            <div class="footer-col">
+                <h3>Stay Updated</h3>
+                <p>Sign up for offers and updates.</p>
+                <form class="newsletter-form" id="newsletter-form">
+                    <label for="newsletter-email" class="sr-only">Email address</label>
+                    <input type="email" id="newsletter-email" name="email" placeholder="you@example.com" required>
+                    <button type="submit" class="btn btn-primary btn-small">Sign Up</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="container footer-bottom">
+            <p>&copy; <span id="year"></span> Harborview Hotel &amp; Suites. All rights reserved.</p>
+        </div>
+    </footer>
+
+    <script src="resources/scripts/index.js"></script>
+</body>
+</html>
