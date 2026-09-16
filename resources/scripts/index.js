@@ -1,5 +1,5 @@
 /**
- * Harborview Hotel & Suites — front-end interactivity for Index.html.
+ * Wagner Hotel & Suites — front-end interactivity for Index.html.
  * No backend calls yet: form handlers just validate and show a status
  * message, ready to be wired up to the .NET API once it exists.
  */
