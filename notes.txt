@@ -1,0 +1,11 @@
+Notes
+ - Make Client log in 
+ - Put Staff log in at the bottom
+ 
+
+
+Questions
+ - Ask name/ how to spell
+ - Ask Amenities
+ - Ask room types and how many per room type
+ - What color scheme would you like
