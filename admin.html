@@ -3,22 +3,24 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Staff Login — Wagner Hotel &amp; Suites</title>
+    <meta name="robots" content="noindex, nofollow">
+    <title>Staff Portal — Ernestine House</title>
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="resources/styles/styles.css">
 </head>
 <body>
     <!--
-        Staff login placeholder. Once the .NET backend exists, this form
-        should POST to an authentication endpoint (e.g. /api/auth/login)
-        and redirect to the dashboard section below on success instead of
-        toggling it client-side.
+        SECURITY: this page contains no hotel data. Everything in the
+        dashboard is loaded from staff-only API endpoints ([Authorize] in
+        MyApp/Controllers) that return 401 unless the browser holds the staff
+        login cookie issued by POST /api/auth/login. Guests who open this page
+        only ever see the sign-in form.
     -->
-    <div class="login-shell" id="login-view">
+    <div class="login-shell" id="login-view" hidden>
         <div class="login-card">
-            <a href="Index.html" class="logo">Wagner <span>Hotel &amp; Suites</span></a>
+            <a href="Index.html" class="logo">Ernestine <span>House</span></a>
             <h1>Staff Sign In</h1>
-            <p>Access pricing, bookings, and payment settings.</p>
+            <p>Room status, reservations, and pricing.</p>
 
             <form id="login-form">
                 <p class="login-error" id="login-error" role="alert"></p>
@@ -37,84 +39,174 @@
         </div>
     </div>
 
-    <!-- Dashboard, hidden until sign-in succeeds (placeholder auth only) -->
+    <!-- Dashboard, shown only after GET /api/auth/me or a login succeeds -->
     <div class="admin-shell" id="dashboard-view" hidden>
         <aside class="admin-sidebar">
-            <a href="Index.html" class="logo">Wagner <span>Hotel &amp; Suites</span></a>
+            <a href="Index.html" class="logo">Ernestine <span>House</span></a>
             <nav class="admin-nav" aria-label="Staff dashboard">
                 <ul>
-                    <li><a href="#" class="active">Dashboard</a></li>
-                    <li><a href="#">Bookings</a></li>
-                    <li><a href="#">Room Pricing</a></li>
-                    <li><a href="#">Payment Settings</a></li>
-                    <li><a href="#">Staff Accounts</a></li>
+                    <li><a href="#status" data-section="status" class="active">Room Status</a></li>
+                    <li><a href="#reservations" data-section="reservations">Reservations</a></li>
+                    <li><a href="#rooms" data-section="rooms">Rooms &amp; Pricing</a></li>
+                    <li><a href="#account" data-section="account">My Account</a></li>
+                    <!-- Hidden until the client asks for them; no section behind them yet. -->
+                    <li hidden><a href="#payments" data-section="payments">Payment Settings</a></li>
+                    <li hidden><a href="#staff" data-section="staff">Staff Accounts</a></li>
                 </ul>
             </nav>
         </aside>
 
         <main class="admin-main">
             <div class="admin-topbar">
-                <h1>Dashboard</h1>
-                <button class="btn btn-outline btn-small" id="logout-btn" type="button">Log Out</button>
-            </div>
-
-            <div class="admin-card-grid">
-                <div class="admin-stat-card">
-                    <h3>Today's Bookings</h3>
-                    <div class="stat-value">--</div>
-                </div>
-                <div class="admin-stat-card">
-                    <h3>Occupancy Rate</h3>
-                    <div class="stat-value">--</div>
-                </div>
-                <div class="admin-stat-card">
-                    <h3>Revenue (MTD)</h3>
-                    <div class="stat-value">--</div>
-                </div>
-                <div class="admin-stat-card">
-                    <h3>Open Issues</h3>
-                    <div class="stat-value">--</div>
+                <h1 id="section-title">Room Status</h1>
+                <div class="admin-user">
+                    <span id="signed-in-as"></span>
+                    <button class="btn btn-outline btn-small" id="logout-btn" type="button">Log Out</button>
                 </div>
             </div>
 
-            <section class="admin-panel">
-                <h2>Room Pricing</h2>
-                <p>Adjust nightly rates per room type. Wire this form to the pricing API once it's available.</p>
-                <div class="admin-form-row">
-                    <div>
-                        <label for="price-standard">Standard Room ($/night)</label>
-                        <input type="number" id="price-standard" min="0" step="1" value="135">
+            <!-- ===== Room Status: all 14 rooms tonight ===== -->
+            <section class="admin-section" id="section-status" data-title="Room Status">
+                <div class="admin-card-grid">
+                    <div class="admin-stat-card">
+                        <h3>Occupied</h3>
+                        <div class="stat-value" id="count-occupied">--</div>
                     </div>
-                    <div>
-                        <label for="price-deluxe">Suite Room ($/night)</label>
-                        <input type="number" id="price-deluxe" min="0" step="1" value="185">
+                    <div class="admin-stat-card">
+                        <h3>Vacant</h3>
+                        <div class="stat-value" id="count-vacant">--</div>
                     </div>
-                    <div>
-                        <label for="price-suite">Theme Suite ($/night)</label>
-                        <input type="number" id="price-suite" min="0" step="1" value="220">
+                    <div class="admin-stat-card">
+                        <h3>Out of Service</h3>
+                        <div class="stat-value" id="count-out-of-service">--</div>
                     </div>
                 </div>
-                <button class="btn btn-primary btn-small" type="button">Save Pricing</button>
+
+                <section class="admin-panel">
+                    <h2 id="status-heading">Tonight</h2>
+                    <div class="room-status-grid" id="room-status-grid"></div>
+                </section>
             </section>
 
-            <section class="admin-panel">
-                <h2>Recent Bookings</h2>
-                <table class="admin-table">
-                    <thead>
-                        <tr>
-                            <th>Guest</th>
-                            <th>Room</th>
-                            <th>Check-in</th>
-                            <th>Check-out</th>
-                            <th>Status</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr>
-                            <td colspan="5">No bookings loaded yet — connect this table to the bookings API.</td>
-                        </tr>
-                    </tbody>
-                </table>
+            <!-- ===== Reservations: calendar + day details ===== -->
+            <section class="admin-section" id="section-reservations" data-title="Reservations" hidden>
+                <section class="admin-panel">
+                    <div class="calendar-header">
+                        <button type="button" class="btn btn-outline btn-small" id="cal-prev" aria-label="Previous month">&larr;</button>
+                        <h2 id="cal-month"></h2>
+                        <button type="button" class="btn btn-outline btn-small" id="cal-next" aria-label="Next month">&rarr;</button>
+                    </div>
+                    <p class="calendar-hint">Each day shows rooms booked that night. Click a day to see its reservations.</p>
+                    <div class="calendar" id="calendar"></div>
+                </section>
+
+                <section class="admin-panel">
+                    <div class="admin-panel-header">
+                        <h2 id="reservations-heading">Reservations</h2>
+                        <select id="reservation-filter" aria-label="Filter reservations">
+                            <option value="day">Selected day</option>
+                            <option value="upcoming">All upcoming</option>
+                            <option value="past">All past</option>
+                            <option value="cancelled">Cancelled</option>
+                            <option value="all">Everything</option>
+                        </select>
+                    </div>
+                    <div class="table-scroll">
+                        <table class="admin-table">
+                            <thead>
+                                <tr>
+                                    <th>Confirmation</th>
+                                    <th>Guest</th>
+                                    <th>Email</th>
+                                    <th>Phone</th>
+                                    <th>Room #</th>
+                                    <th>Booked as</th>
+                                    <th>Check-in</th>
+                                    <th>Check-out</th>
+                                    <th>Guests</th>
+                                    <th>Total</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="reservations-body"></tbody>
+                        </table>
+                    </div>
+                </section>
+            </section>
+
+            <!-- ===== Rooms & Pricing ===== -->
+            <section class="admin-section" id="section-rooms" data-title="Rooms &amp; Pricing" hidden>
+                <section class="admin-panel">
+                    <h2>Nightly Prices</h2>
+                    <p>Changes show on the public site right away. Existing reservations keep the price they were booked at.</p>
+                    <form id="pricing-form">
+                        <div class="admin-form-row">
+                            <div>
+                                <label for="price-standard">Standard Room ($/night)</label>
+                                <input type="number" id="price-standard" data-type-key="standard" min="1" step="1" required>
+                            </div>
+                            <div>
+                                <label for="price-suite">Suite ($/night)</label>
+                                <input type="number" id="price-suite" data-type-key="suite" min="1" step="1" required>
+                            </div>
+                            <div>
+                                <label for="price-themed">Themed Room ($/night)</label>
+                                <input type="number" id="price-themed" data-type-key="themed" min="1" step="1" required>
+                            </div>
+                        </div>
+                        <button class="btn btn-primary btn-small" type="submit">Save Prices</button>
+                        <p class="form-message" id="pricing-message" role="status" aria-live="polite"></p>
+                    </form>
+                </section>
+
+                <section class="admin-panel">
+                    <h2>Rooms</h2>
+                    <p>Edit a room's name or description, or mark it out of service so guests can't book it.</p>
+                    <div class="table-scroll">
+                        <table class="admin-table">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>Type</th>
+                                    <th>Name</th>
+                                    <th>Description</th>
+                                    <th>Out of service</th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody id="rooms-body"></tbody>
+                        </table>
+                    </div>
+                    <p class="form-message" id="rooms-message" role="status" aria-live="polite"></p>
+                </section>
+            </section>
+
+            <!-- ===== My Account: change username / password ===== -->
+            <section class="admin-section" id="section-account" data-title="My Account" hidden>
+                <section class="admin-panel account-panel">
+                    <h2>Change Username or Password</h2>
+                    <p>Enter your current password to confirm. Leave the new password blank to keep it.</p>
+                    <form id="account-form">
+                        <div class="login-field">
+                            <label for="account-username">Username</label>
+                            <input type="text" id="account-username" name="newUsername" autocomplete="username" required minlength="3" maxlength="50">
+                        </div>
+                        <div class="login-field">
+                            <label for="account-new-password">New password</label>
+                            <input type="password" id="account-new-password" name="newPassword" autocomplete="new-password" minlength="8">
+                        </div>
+                        <div class="login-field">
+                            <label for="account-confirm-password">Confirm new password</label>
+                            <input type="password" id="account-confirm-password" name="confirmPassword" autocomplete="new-password">
+                        </div>
+                        <div class="login-field">
+                            <label for="account-current-password">Current password</label>
+                            <input type="password" id="account-current-password" name="currentPassword" autocomplete="current-password" required>
+                        </div>
+                        <button class="btn btn-primary btn-small" type="submit">Save Changes</button>
+                        <p class="form-message" id="account-message" role="status" aria-live="polite"></p>
+                    </form>
+                </section>
             </section>
         </main>
     </div>
