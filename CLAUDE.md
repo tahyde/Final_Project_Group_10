@@ -68,6 +68,25 @@ forgotten password), stop the app and delete the `App_Data` folder. If the
 file is ever hand-edited into invalid JSON, the app refuses to start rather
 than run with an empty booking list.
 
+## Git / GitHub workflow
+
+- Repo: `github.com/tahyde/Final_Project_Group_10` (renamed from
+  `..._Group_6`; GitHub still redirects the old URL). Feature work happens
+  on `testtry`, and `main` gets it through pull requests.
+- **Before pushing, always `git pull`** (or fetch + merge) so teammates'
+  commits are merged in first. A rejected push means someone pushed first:
+  merge, check the result, then push again. Never force-push a shared branch.
+- **Never commit build output or local data.** `MyApp/bin/`, `MyApp/obj/`,
+  and `MyApp/App_Data/` are git-ignored by `MyApp/.gitignore`. `obj/` used to
+  be tracked and caused conflicts between machines; it was untracked on
+  2026-10-12. If `git status` suddenly lists `bin/`/`obj/`/`App_Data/`, check
+  that `MyApp/.gitignore` still exists.
+- **The repo lives in OneDrive.** If source files ever go missing on disk
+  (they did once, on 2026-10-12: `MyApp/Auth`, `Controllers`, `Data`, and
+  `Models` were emptied), don't recreate them by hand. Run
+  `git restore <path>` to bring back the committed versions. Consider pausing
+  OneDrive sync while running git commands.
+
 ## Current state
 
 Two pages only (team decision, ask before adding a third): `Index.html` for
