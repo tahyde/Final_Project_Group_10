@@ -1,0 +1,6 @@
+bin/
+obj/
+
+# Temporary JSON data store (bookings, guest details, staff password hashes).
+# Each machine keeps its own copy; never commit it.
+App_Data/

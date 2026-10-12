@@ -1,11 +1,15 @@
 Notes
- - Make Client log in 
- - Put Staff log in at the bottom
- 
 
+Username: wosborne01
+Password: !1234567
 
-Questions
- - Ask name/ how to spell
- - Ask Amenities
- - Ask room types and how many per room type
- - What color scheme would you like
+Things the team should know:
+
+Each teammate's machine keeps its own data. Bookings made on your laptop won't appear on a teammate's, so do client demos from one machine.
+To reset everything, including a forgotten password, stop the app and delete the MyApp/App_Data folder. The next run recreates the 14 rooms, the default prices, the wosborne01 / !1234567 login, and the sample bookings.
+The default login only applies on the very first run. After that, the file controls the login, so editing appsettings.Development.json won't change an existing login unless you delete App_Data.
+This is temporary. Once SQL is connected, JsonDataFile.cs and App_Data go away. The file's sections match the planned SQL tables, so its data could be imported.
+I deleted my test data, so your first run starts clean.
+
+Hotel Email: ernestinehotelmis@gmail.com
+Hotel password: ErnestineHotelStaff

@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Wagner Hotel &amp; Suites</title>
-    <meta name="description" content="Book your stay at Wagner Hotel & Suites — comfortable rooms, modern amenities, and easy online booking.">
+    <title>Ernestine House — Boutique Hotel off Beale Street</title>
+    <meta name="description" content="Ernestine House is a 14-room boutique hotel a few blocks off Beale Street in Memphis, TN. Book online.">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -16,7 +16,7 @@
     <!-- ===== Header / Nav ===== -->
     <header class="site-header" id="site-header">
         <div class="container header-inner">
-            <a href="#" class="logo">Wagner <span>Hotel &amp; Suites</span></a>
+            <a href="#" class="logo">Ernestine <span>House</span></a>
 
             <nav class="main-nav" id="main-nav" aria-label="Primary">
                 <ul>
@@ -24,6 +24,7 @@
                     <li><a href="#rooms">Rooms &amp; Suites</a></li>
                     <li><a href="#amenities">Amenities</a></li>
                     <li><a href="#about">About</a></li>
+                    <li><a href="#manage">My Reservation</a></li>
                     <li><a href="#contact">Contact</a></li>
                 </ul>
             </nav>
@@ -42,8 +43,8 @@
         <section class="hero" id="home">
             <div class="hero-overlay"></div>
             <div class="container hero-inner">
-                <h1>A Stay to Remember, In the Heart of Memphis</h1>
-                <p>Comfortable rooms, attentive service, and easy online booking — plan your next visit with Wagner Hotel &amp; Suites.</p>
+                <h1>Soul, Blues &amp; a Good Night's Sleep — Just Off Beale Street</h1>
+                <p>A 14-room boutique hotel steeped in Memphis music history. Check in at 3pm, check out at 10am.</p>
             </div>
 
             <!-- Booking widget -->
@@ -63,7 +64,8 @@
                         <option value="2" selected>2 Guests</option>
                         <option value="3">3 Guests</option>
                         <option value="4">4 Guests</option>
-                        <option value="5+">5+ Guests</option>
+                        <option value="5">5 Guests</option>
+                        <option value="6">6 Guests</option>
                     </select>
                 </div>
                 <div class="field">
@@ -71,9 +73,8 @@
                     <select id="room-type" name="room-type">
                         <option value="any">Any</option>
                         <option value="standard">Standard Room</option>
-                        <option value="deluxe">Deluxe Room</option>
-                        <option value="suite">Executive Suite</option>
-                        <option value="penthouse">Penthouse</option>
+                        <option value="suite">Suite</option>
+                        <option value="themed">Themed Room</option>
                     </select>
                 </div>
                 <button type="submit" class="btn btn-primary booking-submit">Check Availability</button>
@@ -86,88 +87,85 @@
             <div class="container">
                 <div class="section-heading">
                     <h2>Rooms &amp; Suites</h2>
-                    <p>Choose the room that fits your trip, from cozy standard rooms to full penthouse suites.</p>
+                    <p>14 rooms, three ways to stay: 8 standard rooms, 3 suites, and 3 themed rooms honoring Memphis music legends.</p>
                 </div>
 
-                <div class="card-grid" id="room-list">
-                    <article class="card room-card">
-                        <div class="card-media" aria-hidden="true">Photo</div>
-                        <div class="card-body">
-                            <h3>Standard Room</h3>
-                            <p>A comfortable queen room with city views, ideal for solo travelers or couples.</p>
-                            <div class="card-footer">
-                                <span class="price">$135<small>/night</small></span>
-                                <a href="#booking" class="btn btn-outline btn-small">Select</a>
-                            </div>
-                        </div>
-                    </article>
-
-                    <article class="card room-card">
-                        <div class="card-media" aria-hidden="true">Photo</div>
-                        <div class="card-body">
-                            <h3>Suite Room</h3>
-                            <p>Extra space, a king bed, and a private balcony overlooking the Mississippi River.</p>
-                            <div class="card-footer">
-                                <span class="price">$185<small>/night</small></span>
-                                <a href="#booking" class="btn btn-outline btn-small">Select</a>
-                            </div>
-                        </div>
-                    </article>
-
-                    <article class="card room-card">
-                        <div class="card-media" aria-hidden="true">Photo</div>
-                        <div class="card-body">
-                            <h3>Theme Suite</h3>
-                            <p>Separate living area, premium amenities, and priority checkout.</p>
-                            <div class="card-footer">
-                                <span class="price">$220<small>/night</small></span>
-                                <a href="#booking" class="btn btn-outline btn-small">Select</a>
-                            </div>
-                        </div>
-                    </article>
-
-                </div>
+                <!--
+                    Options are rendered by index.js from GET /api/availability so
+                    prices and availability always match the database. Guests pick
+                    Standard / Suite / a specific themed room, never a room number;
+                    staff give the room number at check-in. Sold-out options stay
+                    listed with a "Reserved" badge and a disabled button.
+                -->
+                <p class="availability-summary" id="availability-summary" role="status" aria-live="polite">Loading live room availability&hellip;</p>
+                <div id="room-groups"></div>
             </div>
         </section>
+
+        <!-- ===== Booking dialog (opened from a room's Book button) ===== -->
+        <dialog class="dialog" id="booking-dialog" aria-labelledby="booking-dialog-title">
+            <form id="booking-form" class="dialog-body" novalidate>
+                <h2 id="booking-dialog-title">Book <span id="booking-room-name"></span></h2>
+                <dl class="booking-summary" id="booking-summary"></dl>
+                <div class="login-field">
+                    <label for="guest-name">Full name</label>
+                    <input type="text" id="guest-name" name="guestName" autocomplete="name" required>
+                </div>
+                <div class="login-field">
+                    <label for="guest-email">Email</label>
+                    <input type="email" id="guest-email" name="guestEmail" autocomplete="email" required>
+                </div>
+                <div class="login-field">
+                    <label for="guest-phone">Phone (optional)</label>
+                    <input type="tel" id="guest-phone" name="guestPhone" autocomplete="tel">
+                </div>
+                <p class="form-message" id="booking-form-message" role="alert"></p>
+                <div class="dialog-actions">
+                    <button type="button" class="btn btn-outline btn-small" data-close-dialog>Cancel</button>
+                    <button type="submit" class="btn btn-primary btn-small">Confirm Booking</button>
+                </div>
+            </form>
+
+            <div class="dialog-body" id="booking-success" hidden>
+                <h2>You're booked!</h2>
+                <p>Your confirmation number is</p>
+                <p class="confirmation-number" id="confirmation-number"></p>
+                <p>Save this number. You'll need it with your email to change or cancel your stay under <a href="#manage" data-close-dialog>My Reservation</a>. Your room number will be given to you at check-in.</p>
+                <dl class="booking-summary" id="success-summary"></dl>
+                <div class="dialog-actions">
+                    <button type="button" class="btn btn-primary btn-small" data-close-dialog>Done</button>
+                </div>
+            </div>
+        </dialog>
 
         <!-- ===== Amenities ===== -->
         <section class="section section-alt" id="amenities">
             <div class="container">
                 <div class="section-heading">
                     <h2>Hotel Amenities</h2>
-                    <p>Everything you need for a relaxing, well-connected stay.</p>
+                    <p>Little touches that make a Memphis stay feel like Memphis.</p>
                 </div>
 
                 <div class="amenity-grid">
                     <div class="amenity">
-                        <div class="amenity-icon" aria-hidden="true">🏊</div>
-                        <h3>Rooftop Pool</h3>
-                        <p>Open year-round with skyline and river views.</p>
+                        <div class="amenity-icon" aria-hidden="true">🎷</div>
+                        <h3>Live Music Thursdays</h3>
+                        <p>Live music in the lobby every Thursday night.</p>
                     </div>
                     <div class="amenity">
-                        <div class="amenity-icon" aria-hidden="true">📶</div>
-                        <h3>Free Wi-Fi</h3>
-                        <p>High-speed internet throughout the property.</p>
+                        <div class="amenity-icon" aria-hidden="true">☕</div>
+                        <h3>Complimentary Breakfast</h3>
+                        <p>Continental breakfast during the week. On weekends, our "Beale Street Breakfast" with BBQ-spiced grits and coffee from local roasters.</p>
                     </div>
                     <div class="amenity">
-                        <div class="amenity-icon" aria-hidden="true">🍽️</div>
-                        <h3>On-site Dining</h3>
-                        <p>Breakfast, dinner, and room service daily.</p>
+                        <div class="amenity-icon" aria-hidden="true">🎶</div>
+                        <h3>Festival Late Checkout</h3>
+                        <p>Stay a little longer on festival weekends, like Mempho Music Festival.</p>
                     </div>
                     <div class="amenity">
-                        <div class="amenity-icon" aria-hidden="true">💆</div>
-                        <h3>Spa &amp; Wellness</h3>
-                        <p>Massages, sauna, and guided fitness classes.</p>
-                    </div>
-                    <div class="amenity">
-                        <div class="amenity-icon" aria-hidden="true">🚗</div>
-                        <h3>Free Parking</h3>
-                        <p>Secure on-site parking for all guests.</p>
-                    </div>
-                    <div class="amenity">
-                        <div class="amenity-icon" aria-hidden="true">🐾</div>
-                        <h3>Pet Friendly</h3>
-                        <p>Select rooms welcome your furry companions.</p>
+                        <div class="amenity-icon" aria-hidden="true">🕒</div>
+                        <h3>Check-in &amp; Check-out</h3>
+                        <p>Check-in from 3:00 PM. Check-out by 10:00 AM.</p>
                     </div>
                 </div>
             </div>
@@ -178,13 +176,55 @@
             <div class="container about-grid">
                 <div class="about-media" aria-hidden="true">Photo</div>
                 <div class="about-content">
-                    <h2>About Wagner Hotel &amp; Suites</h2>
-                    <p>For over 20 years, Wagner has welcomed travelers with warm hospitality and a prime location in downtown Memphis. Whether you're here for business or leisure, our team is dedicated to making your stay effortless.</p>
+                    <h2>About Ernestine House</h2>
+                    <p>Ernestine House is a 14-room boutique hotel a few blocks off Beale Street. We lean hard into Memphis's soul and blues heritage, with live music in the lobby Thursday nights and decor and room touches that nod to that history. The perfect place to stay for your Memphis experience.</p>
                     <ul class="stat-list">
-                        <li><strong>20+</strong><span>Years in business</span></li>
-                        <li><strong>150</strong><span>Rooms &amp; suites</span></li>
-                        <li><strong>4.8/5</strong><span>Average guest rating</span></li>
+                        <li><strong>14</strong><span>Boutique rooms</span></li>
+                        <li><strong>3</strong><span>Themed rooms</span></li>
+                        <li><strong>Thu</strong><span>Live music nights</span></li>
                     </ul>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===== Manage reservation (look up, change dates, cancel) ===== -->
+        <section class="section section-alt" id="manage">
+            <div class="container manage-container">
+                <div class="section-heading">
+                    <h2>My Reservation</h2>
+                    <p>Change your dates or cancel using your confirmation number and the email you booked with.</p>
+                </div>
+
+                <form class="manage-form" id="lookup-form" novalidate>
+                    <div class="login-field">
+                        <label for="lookup-confirmation">Confirmation number</label>
+                        <input type="text" id="lookup-confirmation" name="confirmationNumber" placeholder="EH-XXXXXXXX" autocomplete="off" required>
+                    </div>
+                    <div class="login-field">
+                        <label for="lookup-email">Email</label>
+                        <input type="email" id="lookup-email" name="email" autocomplete="email" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Find Reservation</button>
+                    <p class="form-message" id="lookup-message" role="status" aria-live="polite"></p>
+                </form>
+
+                <div class="admin-panel manage-result" id="manage-result" hidden>
+                    <h3 id="manage-title"></h3>
+                    <dl class="booking-summary" id="manage-summary"></dl>
+
+                    <form class="manage-form" id="change-dates-form" novalidate>
+                        <div class="login-field">
+                            <label for="manage-check-in">New check-in</label>
+                            <input type="date" id="manage-check-in" required>
+                        </div>
+                        <div class="login-field">
+                            <label for="manage-check-out">New check-out</label>
+                            <input type="date" id="manage-check-out" required>
+                        </div>
+                        <button type="submit" class="btn btn-outline">Change Dates</button>
+                    </form>
+                    <button type="button" class="btn btn-danger btn-small" id="cancel-reservation-btn">Cancel Reservation</button>
+                    <p class="form-message" id="manage-message" role="status" aria-live="polite"></p>
                 </div>
             </div>
         </section>
@@ -202,10 +242,11 @@
     <footer class="site-footer" id="contact">
         <div class="container footer-grid">
             <div class="footer-col">
-                <a href="#" class="logo logo-footer">Wagner <span>Hotel &amp; Suites</span></a>
-                <p>123 Beale Street<br>Memphis, TN 38103</p>
-                <p><a href="tel:+12515550123">(251) 555-0123</a></p>
-                <p><a href="mailto:info@wagnerhotel.example">info@wagnerhotel.example</a></p>
+                <a href="#" class="logo logo-footer">Ernestine <span>House</span></a>
+                <p>197 Beale St<br>Memphis, TN 38103</p>
+                <p><a href="tel:+19015550197">(901) 555-0197</a></p>
+                <p><a href="mailto:info@ernestinehouse.com">info@ernestinehouse.com</a></p>
+                <p>Check-in 3:00 PM &middot; Check-out 10:00 AM</p>
             </div>
 
             <div class="footer-col">
@@ -214,6 +255,7 @@
                     <li><a href="#rooms">Rooms &amp; Suites</a></li>
                     <li><a href="#amenities">Amenities</a></li>
                     <li><a href="#about">About</a></li>
+                    <li><a href="#manage">My Reservation</a></li>
                     <li><a href="admin.html">Staff Login</a></li>
                 </ul>
             </div>
@@ -230,7 +272,7 @@
         </div>
 
         <div class="container footer-bottom">
-            <p>&copy; <span id="year"></span> Wagner Hotel &amp; Suites. All rights reserved.</p>
+            <p>&copy; <span id="year"></span> Ernestine House. All rights reserved.</p>
         </div>
     </footer>
 
