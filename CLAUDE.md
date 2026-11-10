@@ -148,6 +148,8 @@ admin.html                     Staff portal: login + sidebar sections
 resources/styles/styles.css    Single shared stylesheet for both pages
 resources/scripts/index.js     Guest page behavior + API calls
 resources/scripts/admin.js     Staff portal behavior + API calls
+resources/images/ernestine-house.png  About-section illustration (drawn
+                                in code, 1600x1000; night view of the hotel)
 MyApp/Program.cs               Startup: DI, cookie auth (the security gate),
                                 rate limiting, serves the 2 pages + resources/
 MyApp/Controllers/             API endpoints (see table below);
@@ -386,7 +388,7 @@ Organization of these views is up to the team.
   CSS custom properties on `:root`. Adjust the palette there rather than
   hardcoding new colors.
 - **Cache busting:** both pages load CSS/JS with a version tag, e.g.
-  `styles.css?v=2026-11-10`. The server also sends `Cache-Control: no-cache`,
+  `styles.css?v=2026-11-10c`. The server also sends `Cache-Control: no-cache`,
   but browsers that saved a copy *before* that header keep using it. If a
   change to `styles.css`, `index.js`, or `admin.js` doesn't show up for
   someone, bump the `?v=` date in **both** `Index.html` and `admin.html`.

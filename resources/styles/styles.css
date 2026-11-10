@@ -536,6 +536,14 @@ input:focus, select:focus, a:focus-visible, button:focus-visible {
     font-size: 0.875rem;
     text-transform: uppercase;
     letter-spacing: 0.05em;
+    overflow: hidden;
+}
+/* Fills the frame at any size; the hotel sits in the middle, so cropping only trims sky/street */
+.about-media img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 45%;
 }
 
 .stat-list {
@@ -979,7 +987,7 @@ input:focus, select:focus, a:focus-visible, button:focus-visible {
     .booking-widget { margin: 0 auto; width: 100%; }
 
     .about-grid { grid-template-columns: 1fr; }
-    .about-media { height: 220px; }
+    .about-media { height: auto; aspect-ratio: 16 / 9; }   /* whole hotel visible when the frame is full width */
     .footer-grid { grid-template-columns: 1fr 1fr; }
 
     /* Staff portal: sidebar becomes a top bar with a swipeable tab row */
