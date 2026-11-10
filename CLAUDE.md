@@ -7,7 +7,8 @@ and a staff-only admin portal for managing rooms, pricing, and reservations.
 
 - **Stack is fixed:** HTML, CSS, vanilla JS front end; ASP.NET Core (.NET)
   backend; SQL database (SQL Server hosted on MonsterASP.NET's free plan, via
-  `Microsoft.Data.SqlClient`). Do **not** add new frameworks,
+  `Microsoft.Data.SqlClient`); AI concierge via Anthropic's official `Anthropic`
+  NuGet package (Claude). Do **not** add new frameworks,
   libraries, build tools, or languages beyond what is already in the repo,
   with one approved exception: **Bootstrap 5** (see below).
 - **Bootstrap is allowed when it's quicker** and still looks good. Load it
@@ -92,6 +93,19 @@ everything** (including a forgotten password), drop the four tables
 (`DROP TABLE dbo.Reservations, dbo.Rooms, dbo.Staff, dbo.RoomTypes;`) from
 the MonsterASP control panel's database tools or SSMS, then restart the app.
 
+**AI concierge key (optional):** the chat box on the guest page uses Claude
+(Anthropic). Each machine that should run it needs the API key once, sent
+privately by the teammate who owns the Anthropic Console account (every chat
+message on any machine bills that account; it has a monthly spending limit):
+
+```
+cd MyApp
+dotnet user-secrets set "Anthropic:ApiKey" 'sk-ant-...'
+```
+
+Without the key the site works normally and the chat box shows "call
+(901) 555-0197" instead.
+
 ## Git / GitHub workflow
 
 - Repo: `github.com/tahyde/Final_Project_Group_10` (renamed from
@@ -122,7 +136,8 @@ Index.html                     Guest site: hero + booking widget, live list of
                                 5 bookable options (no room numbers), booking
                                 dialog with on-screen confirmation number,
                                 amenities, about, "My Reservation" (look up /
-                                change dates / cancel), footer
+                                change dates / cancel), footer, AI concierge
+                                chat button (bottom-right)
 admin.html                     Staff portal: login + sidebar sections
                                 Room Status | Reservations (calendar) |
                                 Rooms & Pricing | My Account. "Payment
@@ -133,7 +148,8 @@ resources/scripts/index.js     Guest page behavior + API calls
 resources/scripts/admin.js     Staff portal behavior + API calls
 MyApp/Program.cs               Startup: DI, cookie auth (the security gate),
                                 rate limiting, serves the 2 pages + resources/
-MyApp/Controllers/             API endpoints (see table below)
+MyApp/Controllers/             API endpoints (see table below);
+                                ConciergeController = AI chat (Claude)
 MyApp/Models/HotelModels.cs    RoomType, Room, Reservation records
 MyApp/Data/HotelStore.cs       Rooms/prices/reservations (SQL queries);
                                 holds the double-booking guard.
@@ -166,6 +182,7 @@ static file paths, unlike Windows.
 | PUT  `/api/room-types/{key}`              | Staff  | Edit price/description |
 | POST `/api/auth/login`, `/logout`         | —      | Staff sign in/out (cookie) |
 | GET  `/api/auth/me`, PUT `/api/auth/credentials` | Staff | Session check, change username/password |
+| POST `/api/concierge`                     | Public | AI concierge: `{messages:[{role,text}]}` → `{reply}`; 503 if no API key; 10/min per IP |
 
 ### Where the client's pain points are handled (for demos)
 
@@ -188,6 +205,16 @@ static file paths, unlike Windows.
   paid host would be needed for a real launch.
 - **Usability:** dates default to tonight, and guests choose from 5 options
   instead of 14 rooms. It's Book → name/email → Confirm (2 clicks + typing).
+- **AI concierge (usability):** answers questions about rooms, prices,
+  amenities, and Memphis, and checks **live availability** with a read-only
+  tool (`check_availability` → `HotelStore.GetAvailability`). Hotel facts and
+  current prices are rebuilt from the database for every message, so staff
+  price edits show up immediately. It **cannot book, change, or cancel**, never
+  sees guest data or room numbers, and points guests to the booking form /
+  "My Reservation". Model `claude-opus-5-5` at low effort, with server-side
+  refusal fallback. Tested 2026-11-10: check-in times, availability (matched
+  the DB), weekend pricing, unknown policy (pets → "call the front desk"),
+  off-topic request declined, room-number/booking request redirected.
 - **Maintainability:** staff edit prices, room names/descriptions, and
   out-of-service status in the portal. The guest page reads everything from
   the API, so nothing is hardcoded twice anymore.
@@ -306,9 +333,12 @@ Staff must be able to:
 
 Organization of these views is up to the team.
 
-### Out of scope this sprint
-- **AI concierge:** deferred to the next sprint. Get core functionality done
-  first.
+### AI concierge
+- Built 2026-11-10 (was deferred from the first sprint). See "Where the
+  client's pain points are handled" above and `ConciergeController.cs`.
+- Its facts live in `BuildSystemPrompt()` in `ConciergeController.cs`. If the
+  hotel's info (amenities, times, contact) changes, update it there **and** in
+  `Index.html`. Room names/prices come from the database automatically.
 
 ## Planned architecture / next steps
 

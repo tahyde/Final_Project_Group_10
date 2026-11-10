@@ -29,6 +29,7 @@
         initManageReservation();
         initNewsletterForm();
         initFooterYear();
+        initConcierge();
         loadAvailability();
         initAutoRefresh();
     });
@@ -407,6 +408,76 @@
     function initFooterYear() {
         var yearEl = document.getElementById("year");
         if (yearEl) yearEl.textContent = String(new Date().getFullYear());
+    }
+
+    // ===== AI concierge =====
+
+    /**
+     * Chat box (bottom-right). Sends the conversation to POST /api/concierge, which asks
+     * Claude on the server. The greeting is display-only; `history` holds only real turns
+     * (guest, concierge, guest, ...) because the API expects them to alternate.
+     */
+    function initConcierge() {
+        var toggle = document.getElementById("concierge-toggle");
+        var panel = document.getElementById("concierge-panel");
+        if (!toggle || !panel) return;
+
+        var closeButton = document.getElementById("concierge-close");
+        var list = document.getElementById("concierge-messages");
+        var form = document.getElementById("concierge-form");
+        var input = document.getElementById("concierge-input");
+        var sendButton = form.querySelector('button[type="submit"]');
+        var history = [];
+
+        addBubble("assistant", "Hi! I'm the Ernestine House concierge. Ask me about our rooms, prices, " +
+            "availability for your dates, breakfast, or things to do on Beale Street.");
+
+        function setOpen(open) {
+            panel.hidden = !open;
+            toggle.hidden = open;
+            toggle.setAttribute("aria-expanded", String(open));
+            if (open) input.focus(); else toggle.focus();
+        }
+        toggle.addEventListener("click", function () { setOpen(true); });
+        closeButton.addEventListener("click", function () { setOpen(false); });
+        panel.addEventListener("keydown", function (event) {
+            if (event.key === "Escape") setOpen(false);
+        });
+
+        form.addEventListener("submit", function (event) {
+            event.preventDefault();
+            var text = input.value.trim();
+            if (!text || sendButton.disabled) return;
+
+            input.value = "";
+            addBubble("user", text);
+            history.push({ role: "user", text: text });
+            var typing = addBubble("assistant typing", "Checking...");
+            sendButton.disabled = true;
+
+            apiRequest("/api/concierge", "POST", { messages: history.slice(-19) }).then(function (result) {
+                typing.remove();
+                sendButton.disabled = false;
+                if (result.ok && result.data && result.data.reply) {
+                    history.push({ role: "assistant", text: result.data.reply });
+                    addBubble("assistant", result.data.reply);
+                } else {
+                    // Drop the unanswered question so the history keeps alternating.
+                    history.pop();
+                    addBubble("assistant error", errorText(result));
+                }
+                input.focus();
+            });
+        });
+
+        function addBubble(kind, text) {
+            var bubble = el("p", "concierge-bubble " + kind.split(" ").map(function (k) {
+                return "concierge-" + k;
+            }).join(" "), text);
+            list.append(bubble);
+            list.scrollTop = list.scrollHeight;
+            return bubble;
+        }
     }
 
     // ===== Helpers =====

@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Anthropic;
 using Microsoft.Extensions.FileProviders;
 using MyApp.Auth;
 using MyApp.Data;
@@ -13,6 +14,14 @@ builder.Services.Configure<StaffSeedOptions>(builder.Configuration.GetSection("S
 builder.Services.AddSingleton<SqlDatabase>();   // SQL Server; connection string comes from user-secrets
 builder.Services.AddSingleton<StaffStore>();
 builder.Services.AddSingleton<HotelStore>();
+
+// AI concierge (Claude). The key lives in user-secrets ("Anthropic:ApiKey"), never in the repo.
+// Without a key the site still works; the chat box just shows the front-desk number.
+var anthropicKey = builder.Configuration["Anthropic:ApiKey"];
+if (!string.IsNullOrWhiteSpace(anthropicKey))
+{
+    builder.Services.AddSingleton(new AnthropicClient { ApiKey = anthropicKey });
+}
 
 builder.Services.AddControllers()
     .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
@@ -71,6 +80,10 @@ builder.Services.AddRateLimiter(options =>
     options.AddPolicy(RateLimitPolicies.Guest, context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1) }));
+    // Each concierge message costs money (Claude API), so cap it per visitor.
+    options.AddPolicy(RateLimitPolicies.Concierge, context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
 });
 
 var app = builder.Build();
@@ -108,4 +121,5 @@ public static class RateLimitPolicies
 {
     public const string Login = "login";
     public const string Guest = "guest";
+    public const string Concierge = "concierge";
 }
