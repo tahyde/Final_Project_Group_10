@@ -22,16 +22,26 @@
     var roomData = null;
 
     document.addEventListener("DOMContentLoaded", function () {
-        initMobileNav();
-        initBookNowLinks();
-        initBookingWidget();
-        initBookingDialog();
-        initManageReservation();
-        initNewsletterForm();
-        initFooterYear();
-        initConcierge();
-        loadAvailability();
-        initAutoRefresh();
+        // Each feature starts on its own: if one fails in some browser, the rest
+        // (booking, chat, ...) still work, and the error shows in the F12 console.
+        [
+            initMobileNav,
+            initConcierge,
+            initBookNowLinks,
+            initBookingWidget,
+            initBookingDialog,
+            initManageReservation,
+            initNewsletterForm,
+            initFooterYear,
+            loadAvailability,
+            initAutoRefresh,
+        ].forEach(function (init) {
+            try {
+                init();
+            } catch (error) {
+                console.error("Ernestine House: " + init.name + " failed to start", error);
+            }
+        });
     });
 
     /** Toggles the mobile nav menu and closes it when a link is clicked. */
