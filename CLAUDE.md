@@ -385,6 +385,11 @@ Organization of these views is up to the team.
   about, CTA, footer, **admin portal**, responsive). Colors/spacing/fonts are
   CSS custom properties on `:root`. Adjust the palette there rather than
   hardcoding new colors.
+- **Cache busting:** both pages load CSS/JS with a version tag, e.g.
+  `styles.css?v=2026-11-10`. The server also sends `Cache-Control: no-cache`,
+  but browsers that saved a copy *before* that header keep using it. If a
+  change to `styles.css`, `index.js`, or `admin.js` doesn't show up for
+  someone, bump the `?v=` date in **both** `Index.html` and `admin.html`.
 - `[hidden]` is forced to `display: none !important`, so toggling the
   `hidden` attribute always works even on elements whose class sets display.
 - JS is vanilla, no framework, no build step. `index.js` and `admin.js` are
