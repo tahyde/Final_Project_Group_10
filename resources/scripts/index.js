@@ -439,6 +439,13 @@
             if (open) input.focus(); else toggle.focus();
         }
         toggle.addEventListener("click", function () { setOpen(true); });
+        // "Concierge" link in the top menu opens the same chat box.
+        document.querySelectorAll("[data-open-concierge]").forEach(function (link) {
+            link.addEventListener("click", function (event) {
+                event.preventDefault();
+                setOpen(true);
+            });
+        });
         closeButton.addEventListener("click", function () { setOpen(false); });
         panel.addEventListener("keydown", function (event) {
             if (event.key === "Escape") setOpen(false);

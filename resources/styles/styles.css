@@ -200,9 +200,11 @@ input:focus, select:focus, a:focus-visible, button:focus-visible {
 
 .main-nav ul {
     display: flex;
-    gap: var(--space-5);
+    /* 12px at 961px wide, growing to the full 32px by ~1360px, so all 7 links fit on one line */
+    gap: clamp(0.75rem, calc(5vw - 36px), var(--space-5));
 }
 .main-nav a {
+    white-space: nowrap;
     font-weight: 500;
     color: var(--color-text);
     padding: var(--space-2) 0;

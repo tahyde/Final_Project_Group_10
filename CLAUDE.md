@@ -137,7 +137,9 @@ Index.html                     Guest site: hero + booking widget, live list of
                                 dialog with on-screen confirmation number,
                                 amenities, about, "My Reservation" (look up /
                                 change dates / cancel), footer, AI concierge
-                                chat button (bottom-right)
+                                chat (bottom-right button + "Concierge" in
+                                the top menu; any link with
+                                `data-open-concierge` opens it)
 admin.html                     Staff portal: login + sidebar sections
                                 Room Status | Reservations (calendar) |
                                 Rooms & Pricing | My Account. "Payment
