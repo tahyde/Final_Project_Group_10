@@ -186,6 +186,7 @@ input:focus, select:focus, a:focus-visible, button:focus-visible {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: var(--space-3);            /* logo, menu, and Book Now never touch */
     height: var(--header-height);
 }
 
@@ -205,6 +206,7 @@ input:focus, select:focus, a:focus-visible, button:focus-visible {
 }
 .main-nav a {
     white-space: nowrap;
+    font-size: clamp(0.875rem, calc(1.3vw + 1px), 1rem);   /* 14px on small laptops, full 16px from ~1160px */
     font-weight: 500;
     color: var(--color-text);
     padding: var(--space-2) 0;
@@ -965,7 +967,7 @@ input:focus, select:focus, a:focus-visible, button:focus-visible {
     }
     .main-nav.is-open { transform: translateY(0); opacity: 1; }
     .main-nav ul { flex-direction: column; gap: 0; padding: var(--space-3) var(--space-4); }
-    .main-nav a { display: block; padding: var(--space-3) 0; }
+    .main-nav a { display: block; padding: var(--space-3) 0; font-size: 1rem; }
 
     .nav-toggle { display: flex; }
     .staff-link { display: none; }

@@ -100,6 +100,16 @@ var siteRoot = Path.GetFullPath(Path.Combine(builder.Environment.ContentRootPath
 var indexPage = Path.Combine(siteRoot, "Index.html");
 var adminPage = Path.Combine(siteRoot, "admin.html");
 
+// Browsers must re-check every page/script/stylesheet before reusing a saved copy
+// ("no-cache" still allows a quick "not modified" reply). Without this, a browser
+// can pair a new Index.html with an old index.js after an update, so new buttons
+// silently do nothing, which is bad during client demos.
+app.Use((context, next) =>
+{
+    context.Response.Headers.CacheControl = "no-cache";
+    return next();
+});
+
 app.UseStaticFiles(new StaticFileOptions
 {
     FileProvider = new PhysicalFileProvider(Path.Combine(siteRoot, "resources")),

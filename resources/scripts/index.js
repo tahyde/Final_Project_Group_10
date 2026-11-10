@@ -429,8 +429,9 @@
         var sendButton = form.querySelector('button[type="submit"]');
         var history = [];
 
-        addBubble("assistant", "Hi! I'm the Ernestine House concierge. Ask me about our rooms, prices, " +
-            "availability for your dates, breakfast, or things to do on Beale Street.");
+        addBubble("assistant", "Hi! I'm the Ernestine House AI concierge, an automated chatbot. Ask me about " +
+            "our rooms, prices, availability for your dates, breakfast, or things to do on Beale Street. " +
+            "For anything important, the front desk can confirm at " + FRONT_DESK + ".");
 
         function setOpen(open) {
             panel.hidden = !open;
@@ -439,7 +440,7 @@
             if (open) input.focus(); else toggle.focus();
         }
         toggle.addEventListener("click", function () { setOpen(true); });
-        // "Concierge" link in the top menu opens the same chat box.
+        // "AI Concierge" link in the top menu opens the same chat box.
         document.querySelectorAll("[data-open-concierge]").forEach(function (link) {
             link.addEventListener("click", function (event) {
                 event.preventDefault();
