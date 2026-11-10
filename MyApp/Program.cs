@@ -10,7 +10,7 @@ using MyApp.Data;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.Configure<StaffSeedOptions>(builder.Configuration.GetSection("Staff"));
-builder.Services.AddSingleton<JsonDataFile>();
+builder.Services.AddSingleton<SqlDatabase>();   // SQL Server; connection string comes from user-secrets
 builder.Services.AddSingleton<StaffStore>();
 builder.Services.AddSingleton<HotelStore>();
 
@@ -75,7 +75,8 @@ builder.Services.AddRateLimiter(options =>
 
 var app = builder.Build();
 
-// Load the data file now, so a missing/corrupt file fails at startup instead of on a guest's first click.
+// Connect to the database now (creating/seeding tables if needed), so a bad
+// connection string fails at startup instead of on a guest's first click.
 app.Services.GetRequiredService<HotelStore>();
 app.Services.GetRequiredService<StaffStore>();
 

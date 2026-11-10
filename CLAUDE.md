@@ -6,7 +6,8 @@ and a staff-only admin portal for managing rooms, pricing, and reservations.
 ## Ground rules from the team
 
 - **Stack is fixed:** HTML, CSS, vanilla JS front end; ASP.NET Core (.NET)
-  backend; SQL database (not hooked up yet). Do **not** add new frameworks,
+  backend; SQL database (SQL Server hosted on MonsterASP.NET's free plan, via
+  `Microsoft.Data.SqlClient`). Do **not** add new frameworks,
   libraries, build tools, or languages beyond what is already in the repo,
   with one approved exception: **Bootstrap 5** (see below).
 - **Bootstrap is allowed when it's quicker** and still looks good. Load it
@@ -58,15 +59,38 @@ first run): username `wosborne01`, password `!1234567`. Staff can change
 their own username/password under **My Account** in the portal, and the
 change is saved. Never put real staff passwords in a committed config file.
 
-**Data is saved to `MyApp/App_Data/hotel-data.json`** until SQL is
-connected: rooms, prices, reservations, and staff accounts (password hashes
-only). It survives restarts and is git-ignored, so each teammate's machine
-has its own copy. The first run (no file yet) seeds the 14 rooms, prices,
-staff login, and, in Development, a few fake sample reservations
-(`Hotel:SeedSampleReservations`). **To reset everything** (including a
-forgotten password), stop the app and delete the `App_Data` folder. If the
-file is ever hand-edited into invalid JSON, the app refuses to start rather
-than run with an empty booking list.
+**Data is saved in a SQL Server database on MonsterASP.NET** (free plan,
+EU datacenter; tables `RoomTypes`, `Rooms`, `Reservations`, `Staff`). Every
+teammate's copy of the app talks to the same database, so everyone sees the
+same bookings. Azure SQL was tried first (2026-11-10) but neither the
+Culverhouse nor the Azure for Students subscription could create a SQL
+server (provider not registered / no regional capacity). The code works with
+any SQL Server, so moving to Azure or another host later only changes the
+connection string.
+
+Each machine needs the connection string once (it is **never** committed;
+ask the teammate who owns the MonsterASP account for it privately):
+
+```
+cd MyApp
+dotnet user-secrets set "ConnectionStrings:Hotel" 'Server=dbXXXX.public.databaseasp.net,1433;Database=dbXXXX;User ID=dbXXXX;Password=<db password>;Encrypt=True;TrustServerCertificate=True;'
+```
+
+Use the **database** login/password (the `db…` user from the MonsterASP
+control panel → Databases → Remote access), not the MonsterASP account
+password. Use single quotes in PowerShell so `$`/`!` in the password survive.
+`TrustServerCertificate=True` is needed because the host's certificate isn't
+trusted by the driver. Remote access must stay **Enabled** in the control
+panel. Several failed logins block your IP for 24 hours, so don't retry a
+"Login failed" error in a loop. Without the connection string the app stops
+at startup and prints the command above.
+
+On first start against an empty database, the app creates the tables and
+seeds the 14 rooms, prices, staff login, and, in Development, a few fake
+sample reservations (`Hotel:SeedSampleReservations`). **To reset
+everything** (including a forgotten password), drop the four tables
+(`DROP TABLE dbo.Reservations, dbo.Rooms, dbo.Staff, dbo.RoomTypes;`) from
+the MonsterASP control panel's database tools or SSMS, then restart the app.
 
 ## Git / GitHub workflow
 
@@ -111,14 +135,13 @@ MyApp/Program.cs               Startup: DI, cookie auth (the security gate),
                                 rate limiting, serves the 2 pages + resources/
 MyApp/Controllers/             API endpoints (see table below)
 MyApp/Models/HotelModels.cs    RoomType, Room, Reservation records
-MyApp/Data/HotelStore.cs       Rooms/prices/reservations; holds the
-                                double-booking guard. Swap for SQL later.
-MyApp/Data/JsonDataFile.cs     Temporary persistence: reads/writes
-                                App_Data/hotel-data.json (atomic writes).
-                                Delete once SQL is in.
+MyApp/Data/HotelStore.cs       Rooms/prices/reservations (SQL queries);
+                                holds the double-booking guard.
+MyApp/Data/SqlDatabase.cs      Connection string, table creation, the
+                                booking lock (BeginLocked), Command helper.
 MyApp/Auth/                    StaffAccount / StaffStore: hashed passwords
                                 (PasswordHasher), seeded from config on first
-                                run, credential changes. Swap for SQL later.
+                                run, credential changes. Stored in dbo.Staff.
 notes.txt                      Team meeting notes/questions
 ```
 
@@ -150,7 +173,7 @@ static file paths, unlike Windows.
   save in one locked step. Tested: 10 simultaneous requests for one room
   produce exactly 1 booking and 9 "just booked" (409) replies. 4 simultaneous
   Suite bookings (3 suites) produce 3 bookings in 3 different rooms and 1
-  409.
+  409. Re-tested against the SQL database on 2026-11-10 with the same results.
   The guest page also refreshes availability every 30 s and right after any
   failed booking. Stays are `[checkIn, checkOut)`, so same-day turnover works.
 - **Security:** `Program.cs` "STAFF SECURITY GATE" (HttpOnly, SameSite=Strict
@@ -161,7 +184,8 @@ static file paths, unlike Windows.
   `admin.html`, and `resources/` are served; config/source files 404.
 - **Reliability:** if the API can't be reached, the guest page shows "call
   (901) 555-0197 to book" instead of a broken list. Real uptime depends on
-  hosting + SQL (not done yet).
+  hosting (not done yet). The free database host has no uptime guarantee; a
+  paid host would be needed for a real launch.
 - **Usability:** dates default to tonight, and guests choose from 5 options
   instead of 14 rooms. It's Book → name/email → Confirm (2 clicks + typing).
 - **Maintainability:** staff edit prices, room names/descriptions, and
@@ -290,19 +314,15 @@ Organization of these views is up to the team.
 
 - **Backend:** ASP.NET Core in `MyApp/`, serving both the pages and the API
   (decided). Controllers go in `MyApp/Controllers/`.
-- **Database (not connected yet):** SQL. Replace `HotelStore` and `StaffStore`
-  with SQL-backed versions that keep the same public methods, so controllers
-  don't change. Tables: RoomTypes (key, name, description, price), Rooms
-  (14 rows: number, name, type, description, out-of-service), Reservations
-  (confirmation number, room, guest name/email/phone, guests, check-in,
-  check-out, nightly rate, total, status, created), Staff (username, password
-  hash, display name, role, security stamp). The JSON file's sections
-  (`roomTypes`, `rooms`, `reservations`, `staff`) mirror these tables, so
-  its contents can be imported as starting data. After the switch, delete
-  `JsonDataFile.cs` and the `App_Data` folder.
-- **Double booking in SQL:** the overlap check and the INSERT/UPDATE must run
-  in one SERIALIZABLE transaction (or equivalent locking), never as two
-  separate calls. Don't weaken this when porting `HotelStore.Book`.
+- **Database (connected 2026-11-10):** SQL Server on MonsterASP.NET. `HotelStore` and
+  `StaffStore` run plain parameterized SQL through `SqlDatabase`; the
+  controllers didn't change. Tables are created by
+  `SqlDatabase.CreateTablesIfMissing()`.
+- **Double booking in SQL:** `Book`, `ChangeDates`, `Cancel`, and room edits
+  call `SqlDatabase.BeginLocked`: a SERIALIZABLE transaction plus an
+  exclusive `sp_getapplock`, so the overlap check and the INSERT/UPDATE are
+  one step even across several app servers. Never split them into separate
+  calls or drop the lock.
 - **Before deploying:** move the seed staff password out of committed config
   (environment variable or user-secrets), and serve over HTTPS (the cookie is
   already HTTPS-only outside Development).

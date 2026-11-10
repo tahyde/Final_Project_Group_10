@@ -1,32 +1,29 @@
 using System.Security.Cryptography;
+using Microsoft.Data.SqlClient;
 using MyApp.Models;
+using static MyApp.Data.SqlDatabase;
 
 namespace MyApp.Data;
 
 /// <summary>
-/// Rooms, prices, and reservations for all 14 rooms.
-/// TEMPORARY: kept in memory and saved to a JSON file (see JsonDataFile) so they
-/// survive restarts. Replace with SQL queries once the database is connected
-/// (see CLAUDE.md "Planned architecture"); controllers only talk to this class,
-/// so they shouldn't need to change.
+/// Rooms, prices, and reservations for all 14 rooms, stored in the SQL database
+/// (see SqlDatabase). Controllers only talk to this class.
 ///
 /// DOUBLE-BOOKING GUARD: every method that checks availability and then writes
-/// does both steps inside one lock(_sync), so two guests submitting at the same
-/// moment are handled one at a time and the second sees the first's booking.
-/// The SQL version must keep this guarantee by doing the overlap check and the
-/// INSERT/UPDATE in a single SERIALIZABLE transaction.
-///
-/// Every change is saved to disk first and only then applied in memory, so a
-/// failed save never leaves a booking that exists on screen but not on disk.
+/// runs inside one SERIALIZABLE transaction holding the database-wide booking lock
+/// (SqlDatabase.BeginLocked). Two guests submitting at the same moment, even on
+/// different servers, are handled one at a time, and the second sees the first's
+/// booking. If anything fails before Commit(), nothing is saved.
 /// </summary>
 public class HotelStore
 {
     public const int MaxNights = 30;
 
     private const string ConfirmationAlphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-    private const string RoomTypesSection = "roomTypes";
-    private const string RoomsSection = "rooms";
-    private const string ReservationsSection = "reservations";
+
+    private const string ReservationColumns =
+        "ConfirmationNumber, RoomId, GuestName, GuestEmail, GuestPhone, Guests, " +
+        "CheckIn, CheckOut, NightlyRate, Total, Status, CreatedAtUtc";
 
     /// <summary>
     /// Room types where guests pick a specific room (each themed room is a different
@@ -36,38 +33,12 @@ public class HotelStore
 
     private static readonly TimeZoneInfo HotelTimeZone = FindHotelTimeZone();
 
-    private readonly object _sync = new();
-    private readonly JsonDataFile _data;
+    private readonly SqlDatabase _db;
 
-    // Lists are never modified in place: changes build a new list, save it, then swap it in.
-    private List<RoomType> _roomTypes;
-    private List<Room> _rooms;
-    private List<Reservation> _reservations;
-
-    public HotelStore(JsonDataFile data, IConfiguration configuration)
+    public HotelStore(SqlDatabase db, IConfiguration configuration)
     {
-        _data = data;
-
-        _roomTypes = data.Load<List<RoomType>>(RoomTypesSection) ?? DefaultRoomTypes();
-        _rooms = data.Load<List<Room>>(RoomsSection) ?? DefaultRooms();
-
-        var savedReservations = data.Load<List<Reservation>>(ReservationsSection);
-        if (savedReservations is null)
-        {
-            // First run: start from the seed data and write it out.
-            _reservations = new List<Reservation>();
-            if (configuration.GetValue<bool>("Hotel:SeedSampleReservations"))
-            {
-                _reservations = SampleReservations();
-            }
-            data.Save(RoomTypesSection, _roomTypes);
-            data.Save(RoomsSection, _rooms);
-            data.Save(ReservationsSection, _reservations);
-        }
-        else
-        {
-            _reservations = savedReservations;
-        }
+        _db = db;
+        SeedIfEmpty(configuration.GetValue<bool>("Hotel:SeedSampleReservations"));
     }
 
     /// <summary>Today's date in Memphis (Central time), regardless of server time zone.</summary>
@@ -76,43 +47,51 @@ public class HotelStore
 
     public IReadOnlyList<RoomType> GetRoomTypes()
     {
-        lock (_sync) return _roomTypes.ToList();
+        using var connection = _db.Open();
+        return LoadCatalog(connection, null).Types;
     }
 
     public IReadOnlyList<Room> GetRooms()
     {
-        lock (_sync) return _rooms.ToList();
+        using var connection = _db.Open();
+        return LoadCatalog(connection, null).Rooms;
     }
 
     public IReadOnlyList<Reservation> GetReservations()
     {
-        lock (_sync) return _reservations.ToList();
+        using var connection = _db.Open();
+        using var command = Command(connection, null, $"SELECT {ReservationColumns} FROM dbo.Reservations;");
+        return ReadReservations(command);
     }
 
     /// <summary>The options guests choose from, in display order (see BookableOption).</summary>
     public IReadOnlyList<BookableOption> GetBookableOptions()
     {
-        lock (_sync) return BuildOptionsUnlocked();
+        using var connection = _db.Open();
+        return BuildOptions(LoadCatalog(connection, null));
     }
 
     /// <summary>For each option: how many of its rooms are free for the whole stay.</summary>
     public IReadOnlyList<(BookableOption Option, int AvailableRooms)> GetAvailability(DateOnly checkIn, DateOnly checkOut)
     {
-        lock (_sync)
-        {
-            return BuildOptionsUnlocked()
-                .Select(option => (option, option.Rooms.Count(room => IsFreeUnlocked(room, checkIn, checkOut))))
-                .ToList();
-        }
+        using var connection = _db.Open();
+        var options = BuildOptions(LoadCatalog(connection, null));
+        var taken = LoadOverlapping(connection, null, checkIn, checkOut);
+        return options
+            .Select(option => (option, option.Rooms.Count(room => IsFree(room, taken))))
+            .ToList();
     }
 
     /// <summary>The name a guest sees for a reservation: the type ("Standard Room") or the theme ("The Elvis Room"), never the room number.</summary>
-    public string GuestFacingName(int roomId)
+    public string GuestFacingName(int roomId) => GuestFacingNames()[roomId];
+
+    /// <summary>GuestFacingName for every room at once (one database trip instead of one per reservation).</summary>
+    public IReadOnlyDictionary<int, string> GuestFacingNames()
     {
-        lock (_sync)
-        {
-            return BuildOptionsUnlocked().First(o => o.Rooms.Any(r => r.Id == roomId)).Name;
-        }
+        using var connection = _db.Open();
+        return BuildOptions(LoadCatalog(connection, null))
+            .SelectMany(option => option.Rooms.Select(room => (room.Id, option.Name)))
+            .ToDictionary(pair => pair.Id, pair => pair.Name);
     }
 
     public StoreResult<Reservation> Book(string optionKey, string guestName, string guestEmail, string? guestPhone,
@@ -121,36 +100,40 @@ public class HotelStore
         var datesError = ValidateDates(checkIn, checkOut);
         if (datesError is not null) return new(StoreStatus.Invalid, Message: datesError);
 
-        lock (_sync)
+        using var connection = _db.Open();
+        using var transaction = _db.BeginLocked(connection);
+
+        var option = BuildOptions(LoadCatalog(connection, transaction)).FirstOrDefault(o => o.Key == optionKey);
+        if (option is null) return new(StoreStatus.NotFound, Message: "That room option doesn't exist.");
+
+        // Assign the first free room (lowest room number) for the whole stay.
+        var taken = LoadOverlapping(connection, transaction, checkIn, checkOut);
+        var room = option.Rooms.FirstOrDefault(r => IsFree(r, taken));
+        if (room is null)
         {
-            var option = BuildOptionsUnlocked().FirstOrDefault(o => o.Key == optionKey);
-            if (option is null) return new(StoreStatus.NotFound, Message: "That room option doesn't exist.");
-
-            // Assign the first free room (lowest room number) for the whole stay.
-            var room = option.Rooms.FirstOrDefault(r => IsFreeUnlocked(r, checkIn, checkOut));
-            if (room is null)
-            {
-                return new(StoreStatus.Unavailable,
-                    Message: $"Sorry, the {option.Name} was just booked for those dates. Please pick another option.");
-            }
-
-            var rate = option.PricePerNight;
-            var nights = checkOut.DayNumber - checkIn.DayNumber;
-            var reservation = new Reservation(
-                NewConfirmationNumber(), room.Id, guestName.Trim(), guestEmail.Trim(),
-                string.IsNullOrWhiteSpace(guestPhone) ? null : guestPhone.Trim(),
-                guests, checkIn, checkOut, rate, rate * nights,
-                ReservationStatus.Confirmed, DateTime.UtcNow);
-
-            SaveReservations(new List<Reservation>(_reservations) { reservation });
-            return new(StoreStatus.Ok, reservation);
+            return new(StoreStatus.Unavailable,
+                Message: $"Sorry, the {option.Name} was just booked for those dates. Please pick another option.");
         }
+
+        var rate = option.PricePerNight;
+        var nights = checkOut.DayNumber - checkIn.DayNumber;
+        var reservation = new Reservation(
+            NewConfirmationNumber(number => ConfirmationExists(connection, transaction, number)),
+            room.Id, guestName.Trim(), guestEmail.Trim(),
+            string.IsNullOrWhiteSpace(guestPhone) ? null : guestPhone.Trim(),
+            guests, checkIn, checkOut, rate, rate * nights,
+            ReservationStatus.Confirmed, DateTime.UtcNow);
+
+        InsertReservation(connection, transaction, reservation);
+        transaction.Commit();
+        return new(StoreStatus.Ok, reservation);
     }
 
     /// <summary>Guest lookup: requires both the confirmation number and the booking email.</summary>
     public Reservation? FindForGuest(string confirmationNumber, string email)
     {
-        lock (_sync) return FindForGuestUnlocked(confirmationNumber, email);
+        using var connection = _db.Open();
+        return FindForGuest(connection, null, confirmationNumber, email);
     }
 
     public StoreResult<Reservation> ChangeDates(string confirmationNumber, string email, DateOnly checkIn, DateOnly checkOut)
@@ -158,90 +141,278 @@ public class HotelStore
         var datesError = ValidateDates(checkIn, checkOut);
         if (datesError is not null) return new(StoreStatus.Invalid, Message: datesError);
 
-        lock (_sync)
+        using var connection = _db.Open();
+        using var transaction = _db.BeginLocked(connection);
+
+        var existing = FindForGuest(connection, transaction, confirmationNumber, email);
+        if (existing is null) return new(StoreStatus.NotFound, Message: "We couldn't find that reservation.");
+
+        var lockedMessage = GuestCannotChangeReason(existing);
+        if (lockedMessage is not null) return new(StoreStatus.Invalid, Message: lockedMessage);
+
+        // Keep the guest's current room if it's free for the new dates; otherwise move
+        // them to the first free room of the same option (same type or same theme).
+        var option = BuildOptions(LoadCatalog(connection, transaction)).First(o => o.Rooms.Any(r => r.Id == existing.RoomId));
+        var taken = LoadOverlapping(connection, transaction, checkIn, checkOut)
+            .Where(r => r.ConfirmationNumber != existing.ConfirmationNumber)
+            .ToList();
+        var room = option.Rooms
+            .OrderBy(r => r.Id == existing.RoomId ? 0 : 1)
+            .FirstOrDefault(r => IsFree(r, taken));
+        if (room is null)
         {
-            var existing = FindForGuestUnlocked(confirmationNumber, email);
-            if (existing is null) return new(StoreStatus.NotFound, Message: "We couldn't find that reservation.");
-
-            var lockedMessage = GuestCannotChangeReason(existing);
-            if (lockedMessage is not null) return new(StoreStatus.Invalid, Message: lockedMessage);
-
-            // Keep the guest's current room if it's free for the new dates; otherwise move
-            // them to the first free room of the same option (same type or same theme).
-            var option = BuildOptionsUnlocked().First(o => o.Rooms.Any(r => r.Id == existing.RoomId));
-            var candidates = option.Rooms.OrderBy(r => r.Id == existing.RoomId ? 0 : 1);
-            var room = candidates.FirstOrDefault(r => IsFreeUnlocked(r, checkIn, checkOut, ignore: existing));
-            if (room is null)
-            {
-                return new(StoreStatus.Unavailable,
-                    Message: $"The {option.Name} isn't available for those dates. Your original reservation is unchanged.");
-            }
-
-            // Keep the nightly rate the guest originally booked at.
-            var updated = existing with
-            {
-                RoomId = room.Id,
-                CheckIn = checkIn,
-                CheckOut = checkOut,
-                Total = existing.NightlyRate * (checkOut.DayNumber - checkIn.DayNumber),
-            };
-            SaveReservations(_reservations.Select(r => r == existing ? updated : r).ToList());
-            return new(StoreStatus.Ok, updated);
+            return new(StoreStatus.Unavailable,
+                Message: $"The {option.Name} isn't available for those dates. Your original reservation is unchanged.");
         }
+
+        // Keep the nightly rate the guest originally booked at.
+        var updated = existing with
+        {
+            RoomId = room.Id,
+            CheckIn = checkIn,
+            CheckOut = checkOut,
+            Total = existing.NightlyRate * (checkOut.DayNumber - checkIn.DayNumber),
+        };
+        using (var command = Command(connection, transaction,
+            """
+            UPDATE dbo.Reservations
+            SET RoomId = @roomId, CheckIn = @checkIn, CheckOut = @checkOut, Total = @total
+            WHERE ConfirmationNumber = @confirmation;
+            """,
+            ("@roomId", updated.RoomId), ("@checkIn", updated.CheckIn), ("@checkOut", updated.CheckOut),
+            ("@total", updated.Total), ("@confirmation", updated.ConfirmationNumber)))
+        {
+            command.ExecuteNonQuery();
+        }
+        transaction.Commit();
+        return new(StoreStatus.Ok, updated);
     }
 
     public StoreResult<Reservation> Cancel(string confirmationNumber, string email)
     {
-        lock (_sync)
+        using var connection = _db.Open();
+        using var transaction = _db.BeginLocked(connection);
+
+        var existing = FindForGuest(connection, transaction, confirmationNumber, email);
+        if (existing is null) return new(StoreStatus.NotFound, Message: "We couldn't find that reservation.");
+
+        var lockedMessage = GuestCannotChangeReason(existing);
+        if (lockedMessage is not null) return new(StoreStatus.Invalid, Message: lockedMessage);
+
+        var updated = existing with { Status = ReservationStatus.Cancelled };
+        using (var command = Command(connection, transaction,
+            "UPDATE dbo.Reservations SET Status = @status WHERE ConfirmationNumber = @confirmation;",
+            ("@status", updated.Status), ("@confirmation", updated.ConfirmationNumber)))
         {
-            var existing = FindForGuestUnlocked(confirmationNumber, email);
-            if (existing is null) return new(StoreStatus.NotFound, Message: "We couldn't find that reservation.");
-
-            var lockedMessage = GuestCannotChangeReason(existing);
-            if (lockedMessage is not null) return new(StoreStatus.Invalid, Message: lockedMessage);
-
-            var updated = existing with { Status = ReservationStatus.Cancelled };
-            SaveReservations(_reservations.Select(r => r == existing ? updated : r).ToList());
-            return new(StoreStatus.Ok, updated);
+            command.ExecuteNonQuery();
         }
+        transaction.Commit();
+        return new(StoreStatus.Ok, updated);
     }
 
     public StoreResult<Room> UpdateRoom(int roomId, string name, string description, bool outOfService)
     {
-        lock (_sync)
-        {
-            var existing = _rooms.FirstOrDefault(r => r.Id == roomId);
-            if (existing is null) return new(StoreStatus.NotFound, Message: "That room doesn't exist.");
+        using var connection = _db.Open();
+        // Out-of-service changes availability, so wait for any booking in progress.
+        using var transaction = _db.BeginLocked(connection);
+        using var command = Command(connection, transaction,
+            """
+            UPDATE dbo.Rooms
+            SET Name = @name, Description = @description, OutOfService = @outOfService
+            OUTPUT inserted.RoomId, inserted.RoomNumber, inserted.Name, inserted.TypeKey,
+                   inserted.Description, inserted.OutOfService
+            WHERE RoomId = @roomId;
+            """,
+            ("@name", name.Trim()), ("@description", description.Trim()),
+            ("@outOfService", outOfService), ("@roomId", roomId));
 
-            var updated = existing with { Name = name.Trim(), Description = description.Trim(), OutOfService = outOfService };
-            var rooms = _rooms.Select(r => r == existing ? updated : r).ToList();
-            _data.Save(RoomsSection, rooms);
-            _rooms = rooms;
-            return new(StoreStatus.Ok, updated);
+        Room? updated = null;
+        using (var reader = command.ExecuteReader())
+        {
+            if (reader.Read()) updated = ReadRoom(reader);
         }
+        if (updated is null) return new(StoreStatus.NotFound, Message: "That room doesn't exist.");
+
+        transaction.Commit();
+        return new(StoreStatus.Ok, updated);
     }
 
     public StoreResult<RoomType> UpdateRoomType(string key, string description, decimal pricePerNight)
     {
-        lock (_sync)
-        {
-            var existing = _roomTypes.FirstOrDefault(t => t.Key == key);
-            if (existing is null) return new(StoreStatus.NotFound, Message: "That room type doesn't exist.");
+        using var connection = _db.Open();
+        using var transaction = _db.BeginLocked(connection);
+        using var command = Command(connection, transaction,
+            """
+            UPDATE dbo.RoomTypes
+            SET Description = @description, PricePerNight = @price
+            OUTPUT inserted.TypeKey, inserted.Name, inserted.Description, inserted.PricePerNight
+            WHERE TypeKey = @key;
+            """,
+            ("@description", description.Trim()), ("@price", pricePerNight), ("@key", key));
 
-            var updated = existing with { Description = description.Trim(), PricePerNight = pricePerNight };
-            var roomTypes = _roomTypes.Select(t => t == existing ? updated : t).ToList();
-            _data.Save(RoomTypesSection, roomTypes);
-            _roomTypes = roomTypes;
-            return new(StoreStatus.Ok, updated);
+        RoomType? updated = null;
+        using (var reader = command.ExecuteReader())
+        {
+            if (reader.Read()) updated = ReadRoomType(reader);
         }
+        if (updated is null) return new(StoreStatus.NotFound, Message: "That room type doesn't exist.");
+
+        transaction.Commit();
+        return new(StoreStatus.Ok, updated);
     }
 
-    private List<BookableOption> BuildOptionsUnlocked()
+    // ===== Reading from the database =====
+
+    private static (List<RoomType> Types, List<Room> Rooms) LoadCatalog(SqlConnection connection, SqlTransaction? transaction)
+    {
+        using var command = Command(connection, transaction,
+            """
+            SELECT TypeKey, Name, Description, PricePerNight FROM dbo.RoomTypes ORDER BY SortOrder, TypeKey;
+            SELECT RoomId, RoomNumber, Name, TypeKey, Description, OutOfService FROM dbo.Rooms ORDER BY RoomId;
+            """);
+        using var reader = command.ExecuteReader();
+
+        var types = new List<RoomType>();
+        while (reader.Read()) types.Add(ReadRoomType(reader));
+
+        reader.NextResult();
+        var rooms = new List<Room>();
+        while (reader.Read()) rooms.Add(ReadRoom(reader));
+
+        return (types, rooms);
+    }
+
+    /// <summary>Confirmed reservations that overlap [checkIn, checkOut).</summary>
+    private static List<Reservation> LoadOverlapping(SqlConnection connection, SqlTransaction? transaction,
+        DateOnly checkIn, DateOnly checkOut)
+    {
+        using var command = Command(connection, transaction,
+            $"""
+            SELECT {ReservationColumns} FROM dbo.Reservations
+            WHERE Status = @confirmed AND CheckIn < @checkOut AND @checkIn < CheckOut;
+            """,
+            ("@confirmed", ReservationStatus.Confirmed), ("@checkIn", checkIn), ("@checkOut", checkOut));
+        return ReadReservations(command);
+    }
+
+    private static Reservation? FindForGuest(SqlConnection connection, SqlTransaction? transaction,
+        string confirmationNumber, string email)
+    {
+        // The database's default collation is case-insensitive, so "eh-abc" matches "EH-ABC".
+        using var command = Command(connection, transaction,
+            $"SELECT {ReservationColumns} FROM dbo.Reservations WHERE ConfirmationNumber = @confirmation AND GuestEmail = @email;",
+            ("@confirmation", confirmationNumber.Trim()), ("@email", email.Trim()));
+        return ReadReservations(command).FirstOrDefault();
+    }
+
+    private static bool ConfirmationExists(SqlConnection connection, SqlTransaction? transaction, string number)
+    {
+        using var command = Command(connection, transaction,
+            "SELECT COUNT(*) FROM dbo.Reservations WHERE ConfirmationNumber = @confirmation;",
+            ("@confirmation", number));
+        return (int)command.ExecuteScalar()! > 0;
+    }
+
+    private static RoomType ReadRoomType(SqlDataReader reader) =>
+        new(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetDecimal(3));
+
+    private static Room ReadRoom(SqlDataReader reader) =>
+        new(reader.GetInt32(0), reader.GetString(1), reader.GetString(2), reader.GetString(3),
+            reader.GetString(4), reader.GetBoolean(5));
+
+    private static List<Reservation> ReadReservations(SqlCommand command)
+    {
+        using var reader = command.ExecuteReader();
+        var reservations = new List<Reservation>();
+        while (reader.Read())
+        {
+            reservations.Add(new Reservation(
+                reader.GetString(0),
+                reader.GetInt32(1),
+                reader.GetString(2),
+                reader.GetString(3),
+                reader.IsDBNull(4) ? null : reader.GetString(4),
+                reader.GetInt32(5),
+                DateOnly.FromDateTime(reader.GetDateTime(6)),
+                DateOnly.FromDateTime(reader.GetDateTime(7)),
+                reader.GetDecimal(8),
+                reader.GetDecimal(9),
+                Enum.Parse<ReservationStatus>(reader.GetString(10)),
+                DateTime.SpecifyKind(reader.GetDateTime(11), DateTimeKind.Utc)));
+        }
+        return reservations;
+    }
+
+    // ===== Writing to the database =====
+
+    private static void InsertReservation(SqlConnection connection, SqlTransaction transaction, Reservation r)
+    {
+        using var command = Command(connection, transaction,
+            $"""
+            INSERT INTO dbo.Reservations ({ReservationColumns})
+            VALUES (@confirmation, @roomId, @name, @email, @phone, @guests,
+                    @checkIn, @checkOut, @rate, @total, @status, @created);
+            """,
+            ("@confirmation", r.ConfirmationNumber), ("@roomId", r.RoomId), ("@name", r.GuestName),
+            ("@email", r.GuestEmail), ("@phone", r.GuestPhone), ("@guests", r.Guests),
+            ("@checkIn", r.CheckIn), ("@checkOut", r.CheckOut), ("@rate", r.NightlyRate),
+            ("@total", r.Total), ("@status", r.Status), ("@created", r.CreatedAtUtc));
+        command.ExecuteNonQuery();
+    }
+
+    /// <summary>First run against an empty database: add the 3 room types, 14 rooms, and (in Development) sample bookings.</summary>
+    private void SeedIfEmpty(bool includeSampleReservations)
+    {
+        using var connection = _db.Open();
+        using var transaction = _db.BeginLocked(connection);
+
+        using (var count = Command(connection, transaction, "SELECT COUNT(*) FROM dbo.RoomTypes;"))
+        {
+            if ((int)count.ExecuteScalar()! > 0) return;
+        }
+
+        var types = DefaultRoomTypes();
+        for (var i = 0; i < types.Count; i++)
+        {
+            using var command = Command(connection, transaction,
+                "INSERT INTO dbo.RoomTypes (TypeKey, Name, Description, PricePerNight, SortOrder) VALUES (@key, @name, @description, @price, @sort);",
+                ("@key", types[i].Key), ("@name", types[i].Name), ("@description", types[i].Description),
+                ("@price", types[i].PricePerNight), ("@sort", i));
+            command.ExecuteNonQuery();
+        }
+
+        var rooms = DefaultRooms();
+        foreach (var room in rooms)
+        {
+            using var command = Command(connection, transaction,
+                """
+                INSERT INTO dbo.Rooms (RoomId, RoomNumber, Name, TypeKey, Description, OutOfService)
+                VALUES (@id, @number, @name, @type, @description, @outOfService);
+                """,
+                ("@id", room.Id), ("@number", room.Number), ("@name", room.Name), ("@type", room.TypeKey),
+                ("@description", room.Description), ("@outOfService", room.OutOfService));
+            command.ExecuteNonQuery();
+        }
+
+        if (includeSampleReservations)
+        {
+            foreach (var reservation in SampleReservations(types, rooms))
+            {
+                InsertReservation(connection, transaction, reservation);
+            }
+        }
+
+        transaction.Commit();
+    }
+
+    // ===== Rules (no database access) =====
+
+    private static List<BookableOption> BuildOptions((List<RoomType> Types, List<Room> Rooms) catalog)
     {
         var options = new List<BookableOption>();
-        foreach (var type in _roomTypes)
+        foreach (var type in catalog.Types)
         {
-            var rooms = _rooms.Where(r => r.TypeKey == type.Key).OrderBy(r => r.Number, StringComparer.Ordinal).ToList();
+            var rooms = catalog.Rooms.Where(r => r.TypeKey == type.Key).OrderBy(r => r.Number, StringComparer.Ordinal).ToList();
             if (IndividuallyBookedTypes.Contains(type.Key))
             {
                 options.AddRange(rooms.Select(room => new BookableOption(
@@ -255,15 +426,9 @@ public class HotelStore
         return options;
     }
 
-    private bool IsFreeUnlocked(Room room, DateOnly checkIn, DateOnly checkOut, Reservation? ignore = null) =>
-        !room.OutOfService &&
-        !_reservations.Any(r => r != ignore && r.RoomId == room.Id && r.Overlaps(checkIn, checkOut));
-
-    private void SaveReservations(List<Reservation> reservations)
-    {
-        _data.Save(ReservationsSection, reservations);
-        _reservations = reservations;
-    }
+    /// <summary>Free = not out of service and none of the overlapping bookings are in this room.</summary>
+    private static bool IsFree(Room room, IEnumerable<Reservation> overlapping) =>
+        !room.OutOfService && !overlapping.Any(r => r.RoomId == room.Id);
 
     private static string? ValidateDates(DateOnly checkIn, DateOnly checkOut)
     {
@@ -280,19 +445,13 @@ public class HotelStore
         return null;
     }
 
-    private Reservation? FindForGuestUnlocked(string confirmationNumber, string email) =>
-        _reservations.FirstOrDefault(r =>
-            string.Equals(r.ConfirmationNumber, confirmationNumber.Trim(), StringComparison.OrdinalIgnoreCase) &&
-            string.Equals(r.GuestEmail, email.Trim(), StringComparison.OrdinalIgnoreCase));
-
-    private string NewConfirmationNumber(IEnumerable<Reservation>? existing = null)
+    private static string NewConfirmationNumber(Func<string, bool> isTaken)
     {
-        var taken = (existing ?? _reservations).Select(r => r.ConfirmationNumber).ToHashSet();
         string number;
         do
         {
             number = "EH-" + RandomNumberGenerator.GetString(ConfirmationAlphabet, 8);
-        } while (taken.Contains(number));
+        } while (isTaken(number));
         return number;
     }
 
@@ -320,16 +479,17 @@ public class HotelStore
         return rooms;
     }
 
-    /// <summary>Demo data (Development, first run only) so the calendar and status board aren't empty.</summary>
-    private List<Reservation> SampleReservations()
+    /// <summary>Demo data (Development, empty database only) so the calendar and status board aren't empty.</summary>
+    private static List<Reservation> SampleReservations(List<RoomType> types, List<Room> rooms)
     {
         var today = Today();
         var samples = new List<Reservation>();
         void Add(int roomId, string name, string email, int startOffset, int nights, ReservationStatus status = ReservationStatus.Confirmed)
         {
-            var room = _rooms.First(r => r.Id == roomId);
-            var rate = _roomTypes.First(t => t.Key == room.TypeKey).PricePerNight;
-            samples.Add(new Reservation(NewConfirmationNumber(samples), roomId, name, email, "(901) 555-0100", 2,
+            var room = rooms.First(r => r.Id == roomId);
+            var rate = types.First(t => t.Key == room.TypeKey).PricePerNight;
+            var number = NewConfirmationNumber(n => samples.Any(s => s.ConfirmationNumber == n));
+            samples.Add(new Reservation(number, roomId, name, email, "(901) 555-0100", 2,
                 today.AddDays(startOffset), today.AddDays(startOffset + nights), rate, rate * nights, status,
                 DateTime.UtcNow.AddDays(startOffset - 14)));
         }
