@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Anthropic;
 using Microsoft.Extensions.FileProviders;
 using MyApp.Auth;
 using MyApp.Data;
@@ -10,9 +11,17 @@ using MyApp.Data;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.Configure<StaffSeedOptions>(builder.Configuration.GetSection("Staff"));
-builder.Services.AddSingleton<JsonDataFile>();
+builder.Services.AddSingleton<SqlDatabase>();   // SQL Server; connection string comes from user-secrets
 builder.Services.AddSingleton<StaffStore>();
 builder.Services.AddSingleton<HotelStore>();
+
+// AI concierge (Claude). The key lives in user-secrets ("Anthropic:ApiKey"), never in the repo.
+// Without a key the site still works; the chat box just shows the front-desk number.
+var anthropicKey = builder.Configuration["Anthropic:ApiKey"];
+if (!string.IsNullOrWhiteSpace(anthropicKey))
+{
+    builder.Services.AddSingleton(new AnthropicClient { ApiKey = anthropicKey });
+}
 
 builder.Services.AddControllers()
     .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
@@ -71,11 +80,16 @@ builder.Services.AddRateLimiter(options =>
     options.AddPolicy(RateLimitPolicies.Guest, context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1) }));
+    // Each concierge message costs money (Claude API), so cap it per visitor.
+    options.AddPolicy(RateLimitPolicies.Concierge, context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
 });
 
 var app = builder.Build();
 
-// Load the data file now, so a missing/corrupt file fails at startup instead of on a guest's first click.
+// Connect to the database now (creating/seeding tables if needed), so a bad
+// connection string fails at startup instead of on a guest's first click.
 app.Services.GetRequiredService<HotelStore>();
 app.Services.GetRequiredService<StaffStore>();
 
@@ -85,6 +99,16 @@ app.Services.GetRequiredService<StaffStore>();
 var siteRoot = Path.GetFullPath(Path.Combine(builder.Environment.ContentRootPath, ".."));
 var indexPage = Path.Combine(siteRoot, "Index.html");
 var adminPage = Path.Combine(siteRoot, "admin.html");
+
+// Browsers must re-check every page/script/stylesheet before reusing a saved copy
+// ("no-cache" still allows a quick "not modified" reply). Without this, a browser
+// can pair a new Index.html with an old index.js after an update, so new buttons
+// silently do nothing, which is bad during client demos.
+app.Use((context, next) =>
+{
+    context.Response.Headers.CacheControl = "no-cache";
+    return next();
+});
 
 app.UseStaticFiles(new StaticFileOptions
 {
@@ -107,4 +131,5 @@ public static class RateLimitPolicies
 {
     public const string Login = "login";
     public const string Guest = "guest";
+    public const string Concierge = "concierge";
 }

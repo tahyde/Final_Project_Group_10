@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="resources/styles/styles.css">
+    <link rel="stylesheet" href="resources/styles/styles.css?v=2026-11-10c">
 </head>
 <body>
     <a class="skip-link" href="#main-content">Skip to content</a>
@@ -25,6 +25,7 @@
                     <li><a href="#amenities">Amenities</a></li>
                     <li><a href="#about">About</a></li>
                     <li><a href="#manage">My Reservation</a></li>
+                    <li><a href="#concierge-panel" data-open-concierge>AI Concierge</a></li>
                     <li><a href="#contact">Contact</a></li>
                 </ul>
             </nav>
@@ -174,7 +175,10 @@
         <!-- ===== About ===== -->
         <section class="section" id="about">
             <div class="container about-grid">
-                <div class="about-media" aria-hidden="true">Photo</div>
+                <div class="about-media">
+                    <img src="resources/images/ernestine-house.png" width="1600" height="1000" loading="lazy"
+                         alt="Illustration of Ernestine House at night: a three-story brick hotel with a neon Ernestine sign, a lit marquee over the door, and a musician playing in the lobby window">
+                </div>
                 <div class="about-content">
                     <h2>About Ernestine House</h2>
                     <p>Ernestine House is a 14-room boutique hotel a few blocks off Beale Street. We lean hard into Memphis's soul and blues heritage, with live music in the lobby Thursday nights and decor and room touches that nod to that history. The perfect place to stay for your Memphis experience.</p>
@@ -276,6 +280,30 @@
         </div>
     </footer>
 
-    <script src="resources/scripts/index.js"></script>
+    <!-- ===== AI concierge (chat) =====
+         Answers questions and checks availability via POST /api/concierge (ConciergeController).
+         It can't book; it points guests to the booking form above. -->
+    <div class="concierge">
+        <section class="concierge-panel" id="concierge-panel" aria-labelledby="concierge-title" hidden>
+            <div class="concierge-header">
+                <div>
+                    <h2 id="concierge-title">AI Concierge</h2>
+                    <p>An AI chatbot. Ask about rooms, prices, availability, or Memphis.</p>
+                </div>
+                <button type="button" class="concierge-close" id="concierge-close" aria-label="Close chat">&times;</button>
+            </div>
+            <div class="concierge-messages" id="concierge-messages" aria-live="polite"></div>
+            <form class="concierge-form" id="concierge-form">
+                <label for="concierge-input" class="sr-only">Your question</label>
+                <input type="text" id="concierge-input" maxlength="500" autocomplete="off" placeholder="Ask a question..." required>
+                <button type="submit" class="btn btn-primary btn-small">Send</button>
+            </form>
+        </section>
+        <button type="button" class="btn btn-primary concierge-toggle" id="concierge-toggle" aria-expanded="false" aria-controls="concierge-panel">
+            <span aria-hidden="true">💬</span> Ask our AI concierge
+        </button>
+    </div>
+
+    <script src="resources/scripts/index.js?v=2026-11-10c"></script>
 </body>
 </html>

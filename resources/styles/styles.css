@@ -186,6 +186,7 @@ input:focus, select:focus, a:focus-visible, button:focus-visible {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: var(--space-3);            /* logo, menu, and Book Now never touch */
     height: var(--header-height);
 }
 
@@ -200,9 +201,12 @@ input:focus, select:focus, a:focus-visible, button:focus-visible {
 
 .main-nav ul {
     display: flex;
-    gap: var(--space-5);
+    /* 12px at 961px wide, growing to the full 32px by ~1360px, so all 7 links fit on one line */
+    gap: clamp(0.75rem, calc(5vw - 36px), var(--space-5));
 }
 .main-nav a {
+    white-space: nowrap;
+    font-size: clamp(0.875rem, calc(1.3vw + 1px), 1rem);   /* 14px on small laptops, full 16px from ~1160px */
     font-weight: 500;
     color: var(--color-text);
     padding: var(--space-2) 0;
@@ -532,6 +536,14 @@ input:focus, select:focus, a:focus-visible, button:focus-visible {
     font-size: 0.875rem;
     text-transform: uppercase;
     letter-spacing: 0.05em;
+    overflow: hidden;
+}
+/* Fills the frame at any size; the hotel sits in the middle, so cropping only trims sky/street */
+.about-media img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 45%;
 }
 
 .stat-list {
@@ -602,6 +614,106 @@ input:focus, select:focus, a:focus-visible, button:focus-visible {
     border-top: 1px solid rgba(255, 255, 255, 0.12);
     font-size: 0.8rem;
     text-align: center;
+}
+
+/* ===== AI concierge (chat, Index.html) ===== */
+.concierge {
+    position: fixed;
+    right: var(--space-4);
+    bottom: var(--space-4);
+    z-index: 900;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    pointer-events: none;           /* the empty part of this box never blocks the page */
+}
+.concierge > * { pointer-events: auto; }
+.concierge-toggle { box-shadow: var(--shadow-lg); }
+
+.concierge-panel {
+    display: flex;
+    flex-direction: column;
+    width: min(380px, calc(100vw - 2 * var(--space-4)));
+    height: min(540px, calc(100dvh - 2 * var(--space-4)));
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-lg);
+    overflow: hidden;
+}
+
+.concierge-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+    background: var(--color-primary);
+    color: #fff;
+}
+.concierge-header h2 { font-size: 1.15rem; margin: 0; color: #fff; }
+.concierge-header p { margin: 0; font-size: 0.8rem; color: var(--color-accent-light); }
+.concierge-close {
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    border: none;
+    border-radius: var(--radius);
+    background: transparent;
+    color: #fff;
+    font-size: 1.6rem;
+    line-height: 1;
+    cursor: pointer;
+}
+.concierge-close:hover { background: var(--color-primary-light); }
+
+.concierge-messages {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    background: var(--color-bg);
+}
+.concierge-bubble {
+    max-width: 85%;
+    margin: 0;
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius);
+    font-size: 0.92rem;
+    line-height: 1.45;
+    white-space: pre-wrap;          /* keep the concierge's line breaks */
+    overflow-wrap: anywhere;        /* long words/emails never widen the panel */
+}
+.concierge-assistant {
+    align-self: flex-start;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+}
+.concierge-user {
+    align-self: flex-end;
+    background: var(--color-primary);
+    color: #fff;
+}
+.concierge-typing { color: var(--color-text-muted); font-style: italic; }
+.concierge-error { border-color: var(--color-danger); color: var(--color-danger); }
+
+.concierge-form {
+    display: flex;
+    gap: var(--space-2);
+    padding: var(--space-3);
+    border-top: 1px solid var(--color-border);
+}
+.concierge-form input {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0.6rem 0.75rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    font: inherit;
+    font-size: 1rem;                /* 16px: no iOS zoom on focus */
 }
 
 /* =========================================================
@@ -863,7 +975,7 @@ input:focus, select:focus, a:focus-visible, button:focus-visible {
     }
     .main-nav.is-open { transform: translateY(0); opacity: 1; }
     .main-nav ul { flex-direction: column; gap: 0; padding: var(--space-3) var(--space-4); }
-    .main-nav a { display: block; padding: var(--space-3) 0; }
+    .main-nav a { display: block; padding: var(--space-3) 0; font-size: 1rem; }
 
     .nav-toggle { display: flex; }
     .staff-link { display: none; }
@@ -875,7 +987,7 @@ input:focus, select:focus, a:focus-visible, button:focus-visible {
     .booking-widget { margin: 0 auto; width: 100%; }
 
     .about-grid { grid-template-columns: 1fr; }
-    .about-media { height: 220px; }
+    .about-media { height: auto; aspect-ratio: 16 / 9; }   /* whole hotel visible when the frame is full width */
     .footer-grid { grid-template-columns: 1fr 1fr; }
 
     /* Staff portal: sidebar becomes a top bar with a swipeable tab row */
@@ -907,6 +1019,12 @@ input:focus, select:focus, a:focus-visible, button:focus-visible {
     .manage-form > .btn { width: 100%; }
 
     .dialog { max-height: calc(100dvh - 2 * var(--space-3)); overflow-y: auto; }
+
+    /* Concierge: smaller corner button; the open chat fills the width as a bottom sheet */
+    .concierge { right: var(--space-3); bottom: var(--space-3); left: var(--space-3); }
+    .concierge-toggle { padding: 0.7rem 1.1rem; }
+    .concierge-panel { width: 100%; height: min(540px, calc(100dvh - 2 * var(--space-3))); }
+    .footer-bottom { padding-bottom: var(--space-7); }   /* room so the chat button never covers the last line */
     .dialog-body { padding: var(--space-4); }
     .confirmation-number { font-size: 1.6rem; }
 

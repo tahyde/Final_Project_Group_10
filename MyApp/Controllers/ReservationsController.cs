@@ -64,6 +64,7 @@ public class ReservationsController : ControllerBase
     public IActionResult GetAll()
     {
         var rooms = _hotel.GetRooms().ToDictionary(r => r.Id);
+        var bookedAs = _hotel.GuestFacingNames();
         var reservations = _hotel.GetReservations()
             .OrderBy(r => r.CheckIn)
             .Select(r => new
@@ -76,7 +77,7 @@ public class ReservationsController : ControllerBase
                 r.RoomId,
                 RoomNumber = rooms[r.RoomId].Number,
                 RoomName = rooms[r.RoomId].Name,
-                BookedAs = _hotel.GuestFacingName(r.RoomId),
+                BookedAs = bookedAs[r.RoomId],
                 r.CheckIn,
                 r.CheckOut,
                 r.Nights,
