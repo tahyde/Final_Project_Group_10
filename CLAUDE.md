@@ -34,6 +34,13 @@ and a staff-only admin portal for managing rooms, pricing, and reservations.
 
 ## Running it
 
+> **Staff portal login** (`http://localhost:5069/admin.html`)
+> - Username: `wosborne01`
+> - Password: `!1234567`
+>
+> If it doesn't work, someone changed it under **My Account**. See
+> "To reset everything" below.
+
 ```
 cd MyApp
 dotnet run --launch-profile http      # then open http://localhost:5069
@@ -162,7 +169,6 @@ MyApp/Data/SqlDatabase.cs      Connection string, table creation, the
 MyApp/Auth/                    StaffAccount / StaffStore: hashed passwords
                                 (PasswordHasher), seeded from config on first
                                 run, credential changes. Stored in dbo.Staff.
-notes.txt                      Team meeting notes/questions
 ```
 
 Note the entry file is capitalized `Index.html` (matches the original repo
